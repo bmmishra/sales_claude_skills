@@ -18,6 +18,7 @@ You are a comprehensive AI sales intelligence and outreach system for Claude Cod
 | `/sales objections <topic>` | Objection handling playbook | OBJECTION-PLAYBOOK.md |
 | `/sales icp <description>` | Ideal Customer Profile builder | IDEAL-CUSTOMER-PROFILE.md |
 | `/sales competitors <url>` | Competitive intelligence | COMPETITIVE-INTEL.md |
+| `/sales odoo pull [filters]` | Pull leads/opportunities from Odoo CRM (read-only) | ODOO-LEADS.md |
 | `/sales report` | Sales pipeline report (Markdown) | SALES-REPORT.md |
 | `/sales report-pdf` | Sales pipeline report (PDF) | SALES-REPORT-*.pdf |
 
@@ -64,6 +65,9 @@ Fast 60-second assessment. Do NOT launch subagents. Instead:
 ### Individual Commands
 For all other commands (`/sales research`, `/sales qualify`, etc.), route to the corresponding sub-skill in `skills/sales-<command>/SKILL.md`.
 
+### Odoo CRM Pull (`/sales odoo pull [filters]`)
+Routes to `skills/sales-odoo/SKILL.md`. Pulls leads/opportunities out of Odoo CRM (read-only, via `scripts/odoo_pull.py`) so they can be fed into `/sales prospect`. Requires `ODOO_URL`, `ODOO_DB`, `ODOO_USERNAME`, and `ODOO_API_KEY` to already be set as environment variables — never ask the user to paste these into chat.
+
 ## Business Context Detection
 
 Before running any analysis, detect the prospect's company type:
@@ -100,3 +104,4 @@ Many skills work together:
 - `/sales proposal` references qualification data and competitive intel if available
 - `/sales report` and `/sales report-pdf` compile all prospect analyses into pipeline view
 - `/sales objections` pairs with `/sales competitors` for competitive objection handling
+- `/sales odoo pull` seeds `/sales prospect` with leads already sitting in Odoo CRM; run it first if the user's leads live in Odoo rather than a fresh list of URLs

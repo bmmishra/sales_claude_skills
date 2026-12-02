@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================================
 # AI Sales Team — Claude Code Skills Installer
-# 14 Skills · 5 Agents · 4 Scripts · PDF
+# 15 Skills · 5 Agents · 5 Scripts · PDF
 # ============================================================================
 set -e
 
@@ -17,7 +17,7 @@ echo ""
 echo -e "${BLUE}╔══════════════════════════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║                                                              ║${NC}"
 echo -e "${BLUE}║${NC}   ${CYAN}AI Sales Team — Claude Code Skills${NC}                        ${BLUE}║${NC}"
-echo -e "${BLUE}║${NC}   ${GREEN}14 Skills · 5 Agents · 4 Scripts · PDF${NC}                    ${BLUE}║${NC}"
+echo -e "${BLUE}║${NC}   ${GREEN}15 Skills · 5 Agents · 5 Scripts · PDF${NC}                    ${BLUE}║${NC}"
 echo -e "${BLUE}║                                                              ║${NC}"
 echo -e "${BLUE}╚══════════════════════════════════════════════════════════════╝${NC}"
 echo ""
@@ -107,6 +107,7 @@ SKILLS=(
     sales-objections
     sales-icp
     sales-competitors
+    sales-odoo
     sales-report
     sales-report-pdf
 )
@@ -240,6 +241,7 @@ echo -e "  ${CYAN}/sales proposal <client>${NC}       Client proposal generation
 echo -e "  ${CYAN}/sales objections <topic>${NC}      Objection handling playbook"
 echo -e "  ${CYAN}/sales icp <description>${NC}       Ideal Customer Profile builder"
 echo -e "  ${CYAN}/sales competitors <url>${NC}       Competitive intelligence"
+echo -e "  ${CYAN}/sales odoo pull${NC}               Pull leads from Odoo CRM (read-only)"
 echo -e "  ${CYAN}/sales report${NC}                  Sales pipeline report (Markdown)"
 echo -e "  ${CYAN}/sales report-pdf${NC}              Sales pipeline report (PDF)"
 echo ""

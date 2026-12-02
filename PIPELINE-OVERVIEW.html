@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Sales Pipeline — How It Works</title>
+<style>
+  :root {
+    --bg: #0a2140;
+    --bg-panel: #0d2b52;
+    --bg-panel-2: #0f3160;
+    --line: #3f6a9c;
+    --line-soft: #234874;
+    --ink: #eaf2fb;
+    --ink-muted: #9fbedd;
+    --ink-faint: #6a90bb;
+    --accent: #f2a541;
+    --accent-soft: #c98a3c;
+    --accent-dim: #7a5a2e;
+    --good: #6fcf97;
+    --shadow: 0 1px 0 rgba(0,0,0,0.2), 0 12px 32px -12px rgba(0,0,0,0.55);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      repeating-linear-gradient(0deg, rgba(127,184,232,0.045) 0px, rgba(127,184,232,0.045) 1px, transparent 1px, transparent 32px),
+      repeating-linear-gradient(90deg, rgba(127,184,232,0.045) 0px, rgba(127,184,232,0.045) 1px, transparent 1px, transparent 32px),
+      var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", system-ui, ui-sans-serif, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { margin: 0; text-wrap: balance; font-weight: 600; letter-spacing: -0.01em; }
+  .mono {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-size: 0.72rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  code {
+    font-family: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--line-soft);
+    padding: 0.1rem 0.4rem;
+    border-radius: 3px;
+    font-size: 0.88em;
+    color: var(--ink);
+  }
+
+  .sheet { max-width: 980px; margin: 0 auto; padding: 3rem 1.75rem 2rem; }
+
+  /* ---------------- Masthead ---------------- */
+  .masthead {
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    padding: 1.75rem 2rem;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    position: relative;
+  }
+  .masthead::before {
+    content: "";
+    position: absolute; inset: 6px;
+    border: 1px solid rgba(127,184,232,0.18);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .masthead h1 { font-size: 2rem; margin-top: 0.5rem; }
+  .masthead .sub { color: var(--ink-muted); margin-top: 0.6rem; font-size: 1rem; max-width: 62ch; }
+  .masthead .tagrow { display: flex; gap: 1.5rem; margin-top: 1.25rem; flex-wrap: wrap; }
+  .masthead .tag { font-size: 0.78rem; color: var(--ink-faint); }
+  .masthead .tag b { color: var(--ink); font-weight: 600; }
+
+  section { margin-top: 3rem; }
+  .section-head { display: flex; align-items: baseline; gap: 0.9rem; margin-bottom: 1.25rem; }
+  .section-head .idx { font-family: ui-monospace, monospace; color: var(--accent); font-size: 0.85rem; }
+  .section-head h2 { font-size: 1.3rem; }
+  .section-sub { color: var(--ink-muted); font-size: 0.9rem; margin: -0.75rem 0 1.5rem; max-width: 68ch; }
+
+  /* ---------------- Overview strip ---------------- */
+  .overview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .overview .step {
+    flex: 1 1 120px;
+    padding: 0.85rem 0.9rem;
+    border-right: 1px solid var(--line-soft);
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+    position: relative;
+  }
+  .overview .step:last-child { border-right: none; }
+  .overview .step .n { font-family: ui-monospace, monospace; color: var(--accent); font-size: 0.72rem; display: block; margin-bottom: 0.2rem; }
+  .overview .step .t { color: var(--ink); font-weight: 600; font-size: 0.82rem; }
+  .overview .step.optional { background: rgba(255,255,255,0.02); }
+
+  /* ---------------- Pipeline stations ---------------- */
+  .pipeline { display: flex; flex-direction: column; }
+  .station { display: grid; grid-template-columns: 44px 1fr; gap: 1.4rem; }
+  .rail { display: flex; flex-direction: column; align-items: center; }
+  .node {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, monospace;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--bg);
+    flex: none;
+  }
+  .rail-line {
+    width: 2px;
+    flex: 1;
+    margin-top: 2px;
+    background-image: repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 5px, transparent 5px, transparent 10px);
+    min-height: 28px;
+  }
+  .station:last-of-type .rail-line { display: none; }
+
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--line-soft);
+    border-radius: 5px;
+    padding: 1.15rem 1.3rem 1.3rem;
+    margin-bottom: 1.6rem;
+    box-shadow: var(--shadow);
+  }
+  .card .cmd-row {
+    display: flex; align-items: center; gap: 0.6rem;
+    font-size: 0.82rem;
+    color: var(--ink-faint);
+    margin-bottom: 0.65rem;
+  }
+  .card .cmd-row .lbl { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; color: var(--ink-faint); }
+  .card h3 { font-size: 1.08rem; color: var(--ink); margin-bottom: 0.4rem; }
+  .card p { font-size: 0.9rem; color: var(--ink-muted); margin: 0 0 0.85rem; max-width: 66ch; }
+  .card .meta { display: flex; flex-wrap: wrap; gap: 0.6rem 1.5rem; align-items: center; }
+  .output-tag {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    border: 1px dashed var(--accent-soft);
+    color: var(--accent);
+    background: rgba(242,165,65,0.08);
+    padding: 0.28rem 0.65rem;
+    border-radius: 3px;
+    font-size: 0.78rem;
+  }
+  .output-tag .k { color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.65rem; }
+
+  .fanout {
+    margin-top: 0.9rem;
+    padding-top: 0.9rem;
+    border-top: 1px dashed var(--line-soft);
+  }
+  .fanout .lead { font-size: 0.76rem; color: var(--ink-faint); margin-bottom: 0.55rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  .fanout .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .fanout .pill {
+    font-size: 0.76rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 100px;
+    color: var(--ink-muted);
+  }
+
+  /* ---------------- Scoring gauge ---------------- */
+  .gauge-wrap { }
+  .gauge {
+    display: flex;
+    height: 40px;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--line-soft);
+    gap: 2px;
+    padding: 2px;
+    background: rgba(0,0,0,0.2);
+  }
+  .gauge .seg {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.78rem; font-weight: 700; color: #1a1204;
+    border-radius: 2px;
+  }
+  .gauge-legend { display: flex; flex-wrap: wrap; gap: 1.4rem; margin-top: 0.9rem; font-size: 0.82rem; color: var(--ink-muted); }
+  .gauge-legend .item { display: flex; align-items: center; gap: 0.5rem; }
+  .gauge-legend .sw { width: 10px; height: 10px; border-radius: 2px; }
+
+  .grade-table { width: 100%; border-collapse: collapse; margin-top: 1.6rem; font-size: 0.88rem; }
+  .grade-table th, .grade-table td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line-soft); }
+  .grade-table th { color: var(--ink-faint); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+  .grade-chip {
+    display: inline-block; min-width: 2.2em; text-align: center;
+    padding: 0.12rem 0.4rem; border-radius: 3px; font-weight: 700; font-size: 0.82rem;
+  }
+
+  /* ---------------- BOM / deliverables ---------------- */
+  .bom { overflow-x: auto; border: 1px solid var(--line-soft); border-radius: 5px; }
+  table.bom-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  table.bom-table th {
+    text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--ink-faint); padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line-soft);
+    background: rgba(255,255,255,0.02);
+  }
+  table.bom-table td { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--line-soft); font-size: 0.86rem; color: var(--ink-muted); }
+  table.bom-table tr:last-child td { border-bottom: none; }
+  table.bom-table td.item { color: var(--ink); font-family: ui-monospace, monospace; font-size: 0.82rem; }
+  table.bom-table td.file { color: var(--accent); font-family: ui-monospace, monospace; font-size: 0.82rem; white-space: nowrap; }
+
+  /* ---------------- Notes block ---------------- */
+  .notes {
+    border: 1px solid var(--line-soft);
+    border-radius: 5px;
+    padding: 1.3rem 1.5rem;
+    background: rgba(255,255,255,0.015);
+  }
+  .notes h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-faint); margin-bottom: 1rem; }
+  .notes ol { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.7rem; }
+  .notes li { font-size: 0.88rem; color: var(--ink-muted); }
+  .notes li b { color: var(--ink); }
+  .notes li::marker { color: var(--accent); font-family: ui-monospace, monospace; }
+
+  /* ---------------- Title block (footer) ---------------- */
+  .titleblock {
+    margin-top: 3.5rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .titleblock .cell {
+    padding: 0.7rem 1rem;
+    border-right: 1px solid var(--line-soft);
+    font-size: 0.72rem;
+  }
+  .titleblock .cell:last-child { border-right: none; }
+  .titleblock .cell .k { display: block; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.62rem; margin-bottom: 0.2rem; }
+  .titleblock .cell .v { color: var(--ink); font-family: ui-monospace, monospace; }
+
+  @media (max-width: 640px) {
+    .titleblock { grid-template-columns: repeat(2, 1fr); }
+    .titleblock .cell:nth-child(2) { border-right: none; }
+    .overview .step { flex: 1 1 45%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <div class="masthead">
+    <div class="eyebrow">Internal Briefing · Claude Code Skill Pack</div>
+    <h1>How the AI Sales Pipeline Works</h1>
+    <div class="sub">A working diagram of the full research-to-proposal pipeline — what triggers each stage, what Claude actually does, and what file lands in your hands at the end of it.</div>
+    <div class="tagrow">
+      <span class="tag"><b>13</b> commands</span>
+      <span class="tag"><b>1</b> company researched per run</span>
+      <span class="tag"><b>0</b> steps that happen without someone typing a command</span>
+    </div>
+  </div>
+
+  <!-- ================= OVERVIEW STRIP ================= -->
+  <section aria-label="Pipeline at a glance">
+    <div class="section-head"><span class="idx">00</span><h2>At a Glance</h2></div>
+    <div class="overview">
+      <div class="step optional"><span class="n">OPT</span><span class="t">Define ICP</span></div>
+      <div class="step"><span class="n">01</span><span class="t">Research prospect</span></div>
+      <div class="step"><span class="n">02</span><span class="t">Score &amp; grade</span></div>
+      <div class="step"><span class="n">03</span><span class="t">Draft outreach</span></div>
+      <div class="step"><span class="n">04</span><span class="t">Follow up</span></div>
+      <div class="step"><span class="n">05</span><span class="t">Prep the meeting</span></div>
+      <div class="step"><span class="n">06</span><span class="t">Handle objections / propose</span></div>
+      <div class="step"><span class="n">07</span><span class="t">Roll up the pipeline</span></div>
+    </div>
+  </section>
+
+  <!-- ================= PIPELINE ================= -->
+  <section aria-label="Pipeline stations">
+    <div class="section-head"><span class="idx">01</span><h2>The Pipeline, Stage by Stage</h2></div>
+    <p class="section-sub">Each stage is one command, typed by a person, in a Claude Code session. Claude does the research and writing; every stage ends in a file that a person reads before deciding what happens next.</p>
+
+    <div class="pipeline">
+
+      <div class="station">
+        <div class="rail"><div class="node">&#9671;</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><span class="lbl">Run anytime, independent of a specific prospect</span></div>
+          <div class="cmd-row"><code>/sales icp "B2B SaaS, 50-200 employees, US-based"</code></div>
+          <h3>Define who you're actually looking for</h3>
+          <p>Claude turns a plain-language description of your ideal customer into a structured profile — firmographics, buying triggers, disqualifiers — that later stages can score prospects against.</p>
+          <div class="meta">
+            <span class="output-tag"><span class="k">Output</span> IDEAL-CUSTOMER-PROFILE.md</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">1</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><code>/sales prospect https://acme.com</code></div>
+          <h3>Research one company, five angles at once</h3>
+          <p>The flagship command. Claude launches five research passes in parallel on the same company, then merges them into one scored analysis.</p>
+          <div class="fanout">
+            <div class="lead">5 parallel research passes</div>
+            <div class="row">
+              <span class="pill">Company fit &amp; firmographics</span>
+              <span class="pill">Decision-makers</span>
+              <span class="pill">Opportunity / BANT</span>
+              <span class="pill">Competitive position</span>
+              <span class="pill">Outreach strategy</span>
+            </div>
+          </div>
+          <div class="meta" style="margin-top:0.9rem">
+            <span class="output-tag"><span class="k">Output</span> PROSPECT-ANALYSIS.md</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">2</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><span class="lbl">Computed as part of stage 1 — see Scoring below</span></div>
+          <h3>Every prospect gets a score and a grade</h3>
+          <p>The five research passes combine into one 0–100 Prospect Score and a letter grade (A+ to D), so prospects can be compared and prioritized instead of judged one at a time from memory.</p>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">3</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><code>/sales outreach "Acme"</code></div>
+          <h3>Draft the first email sequence</h3>
+          <p>Builds a 5-email cold sequence, personalized using whatever's already known from stage 1. Nothing is sent — this is a draft for a person to review and send.</p>
+          <div class="meta">
+            <span class="output-tag"><span class="k">Output</span> OUTREACH-SEQUENCE.md</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">4</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><code>/sales followup "Acme"</code></div>
+          <h3>If they don't reply</h3>
+          <p>Generates a follow-up sequence for prospects that have already been contacted but haven't responded.</p>
+          <div class="meta">
+            <span class="output-tag"><span class="k">Output</span> FOLLOWUP-SEQUENCE.md</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">5</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><code>/sales prep https://acme.com</code></div>
+          <h3>Get ready for the call</h3>
+          <p>Pulls together everything known so far into a meeting brief — attendee profiles, talking points, discovery questions, and objections likely to come up.</p>
+          <div class="meta">
+            <span class="output-tag"><span class="k">Output</span> MEETING-PREP.md</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">6</div><div class="rail-line"></div></div>
+        <div class="card">
+          <div class="cmd-row"><code>/sales objections "enterprise pricing"</code></div>
+          <div class="cmd-row"><code>/sales proposal "Acme"</code></div>
+          <h3>Handle pushback, then propose</h3>
+          <p>One command builds a reusable objection-handling playbook for a given topic; the other assembles a client-ready proposal once the prospect is ready to buy.</p>
+          <div class="meta">
+            <span class="output-tag"><span class="k">Output</span> OBJECTION-PLAYBOOK.md</span>
+            <span class="output-tag"><span class="k">Output</span> CLIENT-PROPOSAL.md</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="station">
+        <div class="rail"><div class="node">7</div></div>
+        <div class="card">
+          <div class="cmd-row"><code>/sales report</code>  <span class="lbl">or</span>  <code>/sales report-pdf</code></div>
+          <h3>Roll every researched company into one pipeline view</h3>
+          <p>Scans everything produced by stage 1 across every company researched so far, and compiles one ranked pipeline: scores, stages, top opportunities, and this week's recommended actions.</p>
+          <div class="meta">
+            <span class="output-tag"><span class="k">Output</span> SALES-REPORT.md</span>
+            <span class="output-tag"><span class="k">Output</span> SALES-REPORT-*.pdf</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= SCORING ================= -->
+  <section aria-label="Scoring methodology">
+    <div class="section-head"><span class="idx">02</span><h2>How the Score Is Built</h2></div>
+    <p class="section-sub">The 0–100 Prospect Score is a weighted blend of five categories, computed once per company in stage 1.</p>
+
+    <div class="gauge-wrap">
+      <div class="gauge" role="img" aria-label="Score weighting: Company Fit 25%, Contact Access 20%, Opportunity Quality 20%, Competitive Position 15%, Outreach Readiness 20%">
+        <div class="seg" style="width:25%; background:#f2a541;">25%</div>
+        <div class="seg" style="width:20%; background:#e0954a; color:#1a1204;">20%</div>
+        <div class="seg" style="width:20%; background:#cd8952;">20%</div>
+        <div class="seg" style="width:15%; background:#b87c58;">15%</div>
+        <div class="seg" style="width:20%; background:#a3705c;">20%</div>
+      </div>
+      <div class="gauge-legend">
+        <span class="item"><span class="sw" style="background:#f2a541"></span>Company Fit</span>
+        <span class="item"><span class="sw" style="background:#e0954a"></span>Contact Access</span>
+        <span class="item"><span class="sw" style="background:#cd8952"></span>Opportunity Quality</span>
+        <span class="item"><span class="sw" style="background:#b87c58"></span>Competitive Position</span>
+        <span class="item"><span class="sw" style="background:#a3705c"></span>Outreach Readiness</span>
+      </div>
+    </div>
+
+    <table class="grade-table">
+      <thead><tr><th>Score Range</th><th>Grade</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">90–100</td><td><span class="grade-chip" style="background:#6fcf97">A+</span></td><td>Hot lead — prioritize immediately</td></tr>
+        <tr><td class="mono">75–89</td><td><span class="grade-chip" style="background:#6fcf97">A</span></td><td>Strong prospect — worth significant investment</td></tr>
+        <tr><td class="mono">60–74</td><td><span class="grade-chip" style="background:#f2a541">B</span></td><td>Qualified lead — pursue with standard approach</td></tr>
+        <tr><td class="mono">40–59</td><td><span class="grade-chip" style="background:#e0954a; color:#1a1204">C</span></td><td>Lukewarm — nurture, don't hard-sell</td></tr>
+        <tr><td class="mono">0–39</td><td><span class="grade-chip" style="background:#c96a5c">D</span></td><td>Poor fit — deprioritize or disqualify</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ================= WHAT YOU GET / BOM ================= -->
+  <section aria-label="Deliverables">
+    <div class="section-head"><span class="idx">03</span><h2>What You Get — Bill of Materials</h2></div>
+    <p class="section-sub">Every file produced across a full run through the pipeline, in the order they're generated.</p>
+    <div class="bom">
+      <table class="bom-table">
+        <thead><tr><th>Item</th><th>File</th><th>What it contains</th></tr></thead>
+        <tbody>
+          <tr><td class="item">01</td><td class="file">IDEAL-CUSTOMER-PROFILE.md</td><td>Structured definition of your ideal customer (optional, reusable across all prospects)</td></tr>
+          <tr><td class="item">02</td><td class="file">PROSPECT-ANALYSIS.md</td><td>Full company research, decision-makers, BANT qualification, competitive read, and the 0–100 score</td></tr>
+          <tr><td class="item">03</td><td class="file">OUTREACH-SEQUENCE.md</td><td>5-email cold outreach draft, personalized to the prospect</td></tr>
+          <tr><td class="item">04</td><td class="file">FOLLOWUP-SEQUENCE.md</td><td>Follow-up emails for prospects that went quiet</td></tr>
+          <tr><td class="item">05</td><td class="file">MEETING-PREP.md</td><td>Discovery-call brief: attendees, talking points, likely objections</td></tr>
+          <tr><td class="item">06</td><td class="file">OBJECTION-PLAYBOOK.md</td><td>Reusable responses to a specific objection (e.g. pricing pushback)</td></tr>
+          <tr><td class="item">07</td><td class="file">CLIENT-PROPOSAL.md</td><td>Client-ready proposal document</td></tr>
+          <tr><td class="item">08</td><td class="file">SALES-REPORT.md / .pdf</td><td>Ranked pipeline across every company researched, with this week's priority actions</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= NOTES ================= -->
+  <section aria-label="Important notes">
+    <div class="notes">
+      <h2>Notes</h2>
+      <ol>
+        <li><b>Every stage is manual.</b> A person types the command for each stage; nothing runs on a schedule or in response to an event.</li>
+        <li><b>The system drafts — it doesn't send.</b> No stage emails a prospect, books a meeting, or updates a CRM record on its own. Every file is reviewed by a person before it's acted on.</li>
+        <li><b>The score is a judgment call, not a guarantee.</b> It's the AI's assessment against a fixed rubric, useful for prioritizing which companies to spend time on — not a certified outcome.</li>
+        <li><b>No system integrations exist in this version.</b> Everything reads and writes plain files in a working folder; there is no live connection to email, calendar, or CRM systems today.</li>
+      </ol>
+    </div>
+  </section>
+
+  <div class="titleblock">
+    <div class="cell"><span class="k">Drawing</span><span class="v">SALES-PIPELINE-01</span></div>
+    <div class="cell"><span class="k">Rev</span><span class="v">A</span></div>
+    <div class="cell"><span class="k">Date</span><span class="v">2026-07-19</span></div>
+    <div class="cell"><span class="k">Scale</span><span class="v">NTS</span></div>
+  </div>
+
+</div>
+
+</body>
+</html>

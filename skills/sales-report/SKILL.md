@@ -41,6 +41,8 @@ Use the Glob tool to search for these files:
 
 Also search for any files matching `*-prospect-analysis.md` or `*-company-research.md` patterns in case users renamed files.
 
+If `ODOO-LEADS.md` exists (produced by `/sales odoo pull`), read it too. Odoo is the source of truth for pipeline stage — if a company's Odoo stage (e.g. "Proposal") is further along than what the local files imply (e.g. no `CLIENT-PROPOSAL.md` exists yet), note the mismatch in that prospect's row instead of silently picking one source over the other.
+
 ### Step 2: Handle Empty Pipeline
 
 If NO prospect files are found:

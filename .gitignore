@@ -10,6 +10,7 @@
 /OBJECTION-PLAYBOOK*.md
 /IDEAL-CUSTOMER-PROFILE*.md
 /COMPETITIVE-INTEL*.md
+/ODOO-LEADS*.md
 /SALES-REPORT*.md
 /SALES-REPORT*.pdf
 
@@ -27,3 +28,7 @@ venv/
 *.swp
 *.swo
 .DS_Store
+
+# Credentials — never commit Odoo (or any other) API keys
+.env
+.env.*
