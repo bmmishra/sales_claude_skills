@@ -21,7 +21,13 @@
 - **Option 1, one account:** add purchase@, sales@ and hr@ as aliases or Google Groups of it@, plus Gmail "Send mail as". The user changes the From address on each draft before sending.
 - **Option 2, recommended:** a separate Claude login per team, or a Claude Team plan with org-shared skills. This removes the manual From change and protects HR privacy.
 
-## Next step (pending the user's OK)
+## NEXT STEP (current priority)
+- The user will provide **their company's own Excel format**. Rebuild `build_sheet.py` so the generated, and later edited, sheet matches that format **exactly**: sheets, headers, column order, styling, formulas. The format stays locked.
+- Approach: use the user's file as a template. Load it with openpyxl and fill the data into its cells, rather than drawing a new layout. Keep the JSON validation, then map the SOP scores onto the user's columns.
+- Ask the user which of our fields (scores, RFQ tracker, sources) to keep if their format lacks them.
+- Then update `SKILL.md` and `TEAM-GUIDE.md`, test with LibreOffice recalc, and run `./package.sh`.
+
+## Parked: sender alias (waiting on the IT team's decision)
 - Add a **"sender address" setting** to the comparison skill. Purchase uses purchase@prakas.com. RFQ emails should:
   - CC that address
   - say "reply to purchase@prakas.com"
