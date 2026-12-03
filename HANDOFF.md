@@ -21,11 +21,11 @@
 - **Option 1, one account:** add purchase@, sales@ and hr@ as aliases or Google Groups of it@, plus Gmail "Send mail as". The user changes the From address on each draft before sending.
 - **Option 2, recommended:** a separate Claude login per team, or a Claude Team plan with org-shared skills. This removes the manual From change and protects HR privacy.
 
-## NEXT STEP (current priority)
-- The user will provide **their company's own Excel format**. Rebuild `build_sheet.py` so the generated, and later edited, sheet matches that format **exactly**: sheets, headers, column order, styling, formulas. The format stays locked.
-- Approach: use the user's file as a template. Load it with openpyxl and fill the data into its cells, rather than drawing a new layout. Keep the JSON validation, then map the SOP scores onto the user's columns.
-- Ask the user which of our fields (scores, RFQ tracker, sources) to keep if their format lacks them.
-- Then update `SKILL.md` and `TEAM-GUIDE.md`, test with LibreOffice recalc, and run `./package.sh`.
+## DONE (3 Dec): company Excel format
+- `build_sheet.py` v2.0 fills `assets/company_template.xlsx` (the company "Purchase Quotation Comparative") cell by cell. There are exactly 2 sheets: "Purchase Comparison" (company format; rows 6–7 are fixed headers) and "RFQ Tracker".
+- Stage 1 fills the sheet from web research, with "(estimate)" or "(web)" tags in the text. Stage 3 asks for the Requisitioner Name and Department and rebuilds the same file with quoted figures.
+- SOP scores are shown in chat only. `--read` turns an existing sheet back into JSON for editing. Extra items add rows in the same style.
+- Next: the user is testing in their personal claude.ai account. Fix whatever they report.
 
 ## Parked: sender alias (waiting on the IT team's decision)
 - Add a **"sender address" setting** to the comparison skill. Purchase uses purchase@prakas.com. RFQ emails should:

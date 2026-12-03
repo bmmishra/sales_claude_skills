@@ -21,7 +21,7 @@ Type: **`/comparison start`**
 - You get:
   - the top 5 vendors
   - a recommendation
-  - a **Preliminary Excel** to download
+  - the **comparative Excel** (company format, filled from research) to download
   - a **reference number** (for example `RFQ-TMT-LDH-20261202`). **Note it down.**
 
 ### Step 2: Send quotation requests
@@ -35,7 +35,7 @@ Type: **`/comparison rfq`**
 Type: **`/comparison check RFQ-TMT-LDH-20261202`** (use your reference number)
 
 - Claude checks the mailbox (or the quotes you attach) and shows who has replied.
-- **If all quotes are in**, you get the **Final Excel**, ready for a decision.
+- **If all quotes are in**, Claude asks for the Requisitioner Name and Department and updates the comparative with the quoted prices.
 - **If some are missing**, Claude offers reminder emails. Run the check again later, or type **"proceed"** to decide with the quotes you have.
 
 Note that Claude does not watch the mailbox on its own. **Run step 3 whenever you want to check.**
@@ -47,16 +47,19 @@ Note that Claude does not watch the mailbox on its own. **Run step 3 whenever yo
   - "Remove vendor D"
   - "Add Kamdhenu"
   - "Make payment terms 50%"
-- To change the SOP weights, type **`/comparison weights`**, or edit the yellow cells in the Excel.
-- **Starting a new chat for step 2 or 3?** Attach the latest Excel file so Claude has the history.
-- **Grey cells** in the sheet are estimates from research, not vendor quotes.
-- The **Preliminary** sheet is for shortlisting. Make the purchase decision only on the **Final** sheet.
+- To change the SOP weights, type **`/comparison weights`**.
+- **Starting a new chat for step 2 or 3?** Attach the latest comparative Excel so Claude has the history.
+- Text marked **(estimate)** or **(web)** is from research, not a vendor quote.
+- Make the purchase decision only after Step 3, when the sheet has quoted prices.
 
-## What's in the Excel (the same format every time)
+## What's in the Excel (your company format, every time)
 
 | Sheet | What it shows |
 |---|---|
-| **Decision** | Recommended vendor, scores, weighted total, rank, reasons, risks, next steps |
-| **Details** | North India plant or depot, distance, lead time, price, GST, freight, landed cost, MOQ, advance %, credit days, warranty |
-| **RFQ Tracker** | Who was sent the RFQ, quote status, dates, quote reference |
-| **Sources** | Where each figure came from (quote, website, or estimate) |
+| **Purchase Comparison** | The company's *Purchase Quotation Comparative*: requisitioner, items, each vendor's Price and Amount, Total Amount, Vendor Location, Freight & Insurance, Payment Terms, Lead Time, Approve / Reject |
+| **RFQ Tracker** | Vendor contacts, RFQ sent date, quote status, quote reference, and the **Data Basis** for each vendor (Quote, or Web research / Estimate) |
+
+- Step 1 fills the sheet from web research. Figures marked "(estimate)" or "(web)" aren't confirmed by the vendor.
+- Step 3 asks for the **Requisitioner Name and Department**, then updates the **same sheet** with the quoted figures.
+- Scores and the recommendation appear **in chat**. The sheet stays exactly in the company format.
+- Need a change (add an item, fix a price)? Attach the sheet and ask. Claude rebuilds it in the same format. Don't change the layout by hand.

@@ -1,496 +1,390 @@
 #!/usr/bin/env python3
 """
-Purchase Vendor Comparison - LOCKED Excel builder.
+Purchase Quotation Comparative - LOCKED Excel builder (company format).
 
-The workbook layout (sheets, columns, order, styles, formulas) is defined ONLY
-in this file. Claude supplies data as JSON; this script validates it and writes
-the same format every time. Do not change the layout per request - change this
-file, bump FORMAT_VERSION, and redistribute the skill.
+Sheet 1 "Purchase Comparison" is the company's own template
+(assets/company_template.xlsx), filled cell by cell. Headers in rows 6-7 and all
+styling come from the template and are never changed. Sheet 2 "RFQ Tracker" is
+added by this script in the same colours. No other sheets.
+
+Claude supplies data as JSON. This script validates it and writes the workbook.
+To change the format, replace the template / edit this file, bump FORMAT_VERSION,
+and redistribute the skill.
 
 Usage:
-    python3 build_sheet.py --input data.json --output Vendor_Comparison.xlsx
-    python3 build_sheet.py --example > example.json     # print a sample input
+    python3 build_sheet.py --input data.json --output out.xlsx   # build / rebuild
+    python3 build_sheet.py --read existing.xlsx > data.json      # read a sheet back to JSON (to edit it)
+    python3 build_sheet.py --example > example.json              # sample input
 """
 import argparse
+import copy
 import json
+import os
 import re
 import sys
-from datetime import date
 
-from openpyxl import Workbook
+from openpyxl import load_workbook
 from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-FORMAT_VERSION = "1.0"
-MAX_VENDORS = 5                      # SOP: India's top 5 -> always 5 rows
-NA = "Not available"
+FORMAT_VERSION = "2.0"
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, "..", "assets", "company_template.xlsx")
+
+# ---- template geometry (from the company file) ----
+SHEET1 = "Purchase Comparison"
+ITEM_FIRST = 8          # first line-item row (I1)
+TEMPLATE_ITEM_ROWS = 2  # template has I1, I2
+TOTAL_ROW = 10          # "Total Amount" row in the template
+FOOTER = {               # label -> template row; vendor text goes in the block's first column
+    "location": 12,      # Vendor Location
+    "freight_insurance": 13,   # Freight & Insurance
+    "payment_terms": 14,       # Payment Terms
+    "lead_time": 15,           # Lead Time
+}
+REQ_NAME_CELL = "B3"
+REQ_DEPT_CELL = "B4"
+MAX_VENDORS = 5
+MAX_ITEMS = 50
+VENDOR_COL0 = 5         # column E = Vendor 1 "Vendor Name"; each vendor block is 3 columns
+
+
+def vcols(i):
+    """(name_col, price_col, amount_col) for vendor index i (0-based)."""
+    c = VENDOR_COL0 + 3 * i
+    return c, c + 1, c + 2
+
 
 STAGES = ("Preliminary", "Final")
-VENDOR_TYPES = ("Manufacturer", "Authorised Dealer", "Distributor", "Trader", NA)
 QUOTE_STATUSES = ("Not sent", "RFQ sent", "Quote received", "Declined", "No response", "Follow-up sent")
 DATA_BASIS = ("Quote", "Web research", "Estimate")
-DEFAULT_WEIGHTS = {"rank": 30, "north": 40, "payment": 30, "price": 0}
 
-# ---------------------------------------------------------------- styles
-NAVY = "1F3864"
-BLUE = "2F5597"
-LIGHT = "D9E2F3"
-INPUT = "FFF2CC"      # yellow = user-editable
-GREEN = "C6EFCE"
-GREY = "F2F2F2"
-WHITE = "FFFFFF"
-
+# colours matching the company template
+NAVY, LIGHT, WHITE = "1F4E78", "D9EAF7", "FFFFFF"
 thin = Side(style="thin", color="A6A6A6")
 BORDER = Border(left=thin, right=thin, top=thin, bottom=thin)
-H_FONT = Font(name="Calibri", bold=True, color=WHITE, size=11)
-T_FONT = Font(name="Calibri", bold=True, color=NAVY, size=16)
-B_FONT = Font(name="Calibri", bold=True, size=11)
-N_FONT = Font(name="Calibri", size=11)
-S_FONT = Font(name="Calibri", italic=True, size=9, color="595959")
-WRAP = Alignment(wrap_text=True, vertical="top")
-CENTER = Alignment(horizontal="center", vertical="center", wrap_text=True)
 
 
-def fill(hex_):
-    return PatternFill("solid", start_color=hex_, end_color=hex_)
-
-
-def header_row(ws, row, headers, widths=None, color=BLUE):
-    for i, h in enumerate(headers, start=1):
-        c = ws.cell(row=row, column=i, value=h)
-        c.font = H_FONT
-        c.fill = fill(color)
-        c.alignment = CENTER
-        c.border = BORDER
-        if widths:
-            ws.column_dimensions[get_column_letter(i)].width = widths[i - 1]
-    ws.row_dimensions[row].height = 32
-
-
-def body(c, value=None, fmt=None, bold=False, bg=None, align=WRAP):
-    if value is not None:
-        c.value = value
-    c.font = B_FONT if bold else N_FONT
-    c.border = BORDER
-    c.alignment = align
-    if fmt:
-        c.number_format = fmt
-    if bg:
-        c.fill = fill(bg)
-    return c
-
-
-# ---------------------------------------------------------------- validation
 class DataError(Exception):
     pass
 
 
-def _num(v, field, vendor, lo=None, hi=None):
-    """Return a number, or None if missing/NA. Raise on junk."""
-    if v is None or v == "" or v == NA:
+# ---------------------------------------------------------------- validation
+def _num(v, field, tag, lo=None):
+    if v is None or v == "":
         return None
     if isinstance(v, bool):
-        raise DataError(f"{vendor}: '{field}' must be a number, got {v!r}")
+        raise DataError(f"{tag}: '{field}' must be a number, got {v!r}")
     if isinstance(v, str):
-        s = v.replace(",", "").replace("₹", "").replace("%", "").strip()
+        s = v.replace(",", "").replace("₹", "").strip()
         try:
             v = float(s)
         except ValueError:
-            raise DataError(f"{vendor}: '{field}' must be a number (or null), got {v!r}")
-    if lo is not None and v < lo or hi is not None and v > hi:
-        raise DataError(f"{vendor}: '{field}'={v} outside allowed range [{lo}, {hi}]")
-    return v
+            raise DataError(f"{tag}: '{field}' must be a number (or null), got {v!r}")
+    if lo is not None and v < lo:
+        raise DataError(f"{tag}: '{field}'={v} must be ≥ {lo}")
+    return int(v) if float(v).is_integer() else v
 
 
 def _txt(v):
-    if v is None or (isinstance(v, str) and not v.strip()):
-        return NA
-    return str(v).strip()
+    return None if v is None or (isinstance(v, str) and not v.strip()) else str(v).strip()
 
 
 def validate(d):
-    errors = []
+    errs = []
     if not isinstance(d, dict):
-        raise DataError("Top-level JSON must be an object")
-
+        raise DataError("top-level JSON must be an object")
     stage = d.get("stage")
     if stage not in STAGES:
-        errors.append(f"'stage' must be one of {STAGES}, got {stage!r}")
+        errs.append(f"'stage' must be one of {STAGES}, got {stage!r}")
+    rfq_id = str(d.get("rfq_id", ""))
+    if not re.fullmatch(r"RFQ-[A-Z0-9]+(-[A-Z0-9]+)*", rfq_id):
+        errs.append(f"'rfq_id' must look like RFQ-TMT-LDH-20261202, got {rfq_id!r}")
 
-    rfq_id = d.get("rfq_id", "")
-    if not re.fullmatch(r"RFQ-[A-Z0-9]+(-[A-Z0-9]+)*", str(rfq_id)):
-        errors.append(f"'rfq_id' must look like RFQ-TMT-LDH-20261202, got {rfq_id!r}")
+    req = d.get("requisitioner") or {}
+    req = {"name": _txt(req.get("name")), "department": _txt(req.get("department"))}
+    if stage == "Final" and not (req["name"] and req["department"]):
+        errs.append("Final stage needs requisitioner.name and requisitioner.department - ask the user")
 
-    req = d.get("request") or {}
-    for k in ("item", "quantity", "delivery_city"):
-        if not req.get(k):
-            errors.append(f"request.{k} is required")
-
-    w = {**DEFAULT_WEIGHTS, **(d.get("weights") or {})}
-    for k in DEFAULT_WEIGHTS:
+    items = []
+    raw_items = d.get("items") or []
+    if not 1 <= len(raw_items) <= MAX_ITEMS:
+        errs.append(f"items: need 1 to {MAX_ITEMS}, got {len(raw_items)}")
+    for k, it in enumerate(raw_items[:MAX_ITEMS], start=1):
+        tag = f"item I{k}"
         try:
-            w[k] = _num(w[k], f"weights.{k}", "weights", 0, 100) or 0
+            desc = _txt(it.get("description"))
+            if not desc:
+                errs.append(f"{tag}: description is required")
+            items.append({"description": desc, "qty": _num(it.get("qty"), "qty", tag, 0),
+                          "uom": _txt(it.get("uom"))})
         except DataError as e:
-            errors.append(str(e))
-    if not errors and sum(w.values()) <= 0:
-        errors.append("weights must add up to more than 0")
+            errs.append(str(e))
 
-    vendors = d.get("vendors") or []
-    if not 1 <= len(vendors) <= MAX_VENDORS:
-        errors.append(f"vendors: need 1 to {MAX_VENDORS}, got {len(vendors)}")
-
-    clean = []
-    for i, v in enumerate(vendors[:MAX_VENDORS], start=1):
+    vendors = []
+    raw_v = d.get("vendors") or []
+    if not 1 <= len(raw_v) <= MAX_VENDORS:
+        errs.append(f"vendors: need 1 to {MAX_VENDORS}, got {len(raw_v)}")
+    for i, v in enumerate(raw_v[:MAX_VENDORS], start=1):
         name = _txt(v.get("name"))
-        tag = f"vendor #{i} ({name})"
-        if name == NA:
-            errors.append(f"{tag}: name is required")
+        tag = f"vendor {i} ({name})"
+        if not name:
+            errs.append(f"vendor {i}: name is required")
+        prices = v.get("prices") or []
+        if len(prices) != len(raw_items):
+            errs.append(f"{tag}: 'prices' must have one entry per item ({len(raw_items)}), use null if unknown")
         try:
-            row = {
-                "name": name,
-                "type": v.get("type") if v.get("type") in VENDOR_TYPES else NA,
-                "india_rank": _num(v.get("india_rank"), "india_rank", tag, 1, 50),
-                "hq": _txt(v.get("hq")),
-                "north_facility": _txt(v.get("north_india_facility")),
-                "distance_km": _num(v.get("distance_km"), "distance_km", tag, 0, 5000),
-                "lead_time_days": _num(v.get("lead_time_days"), "lead_time_days", tag, 0, 365),
-                "dealer_network": _txt(v.get("dealer_network")),
-                "unit_price": _num(v.get("unit_price"), "unit_price", tag, 0),
-                "gst_pct": _num(v.get("gst_pct"), "gst_pct", tag, 0, 40),
-                "freight_per_unit": _num(v.get("freight_per_unit"), "freight_per_unit", tag, 0),
-                "moq": _txt(v.get("moq")),
-                "advance_pct": _num(v.get("advance_pct"), "advance_pct", tag, 0, 100),
-                "credit_days": _num(v.get("credit_days"), "credit_days", tag, 0, 365),
-                "payment_terms": _txt(v.get("payment_terms")),
-                "warranty": _txt(v.get("warranty")),
-                "certifications": _txt(v.get("certifications")),
-                "price_validity": _txt(v.get("price_validity")),
-                "north_score": _num(v.get("north_india_score"), "north_india_score", tag, 0, 10),
-                "north_reason": _txt(v.get("north_india_reason")),
-                "data_basis": v.get("data_basis") if v.get("data_basis") in DATA_BASIS else "Estimate",
-                "contact_name": _txt(v.get("contact_name")),
-                "contact_email": _txt(v.get("contact_email")),
-                "contact_phone": _txt(v.get("contact_phone")),
-                "quote_status": v.get("quote_status") if v.get("quote_status") in QUOTE_STATUSES else "Not sent",
-                "rfq_sent_date": _txt(v.get("rfq_sent_date")),
-                "quote_received_date": _txt(v.get("quote_received_date")),
-                "quote_ref": _txt(v.get("quote_ref")),
-                "follow_up_due": _txt(v.get("follow_up_due")),
-                "remarks": _txt(v.get("remarks")),
-            }
-            if row["north_score"] is None:
-                errors.append(f"{tag}: north_india_score (0-10) is required - score it with reference/scoring.md")
-            clean.append(row)
+            pr = [_num(p, f"prices[{j}]", tag, 0) for j, p in enumerate(prices)]
         except DataError as e:
-            errors.append(str(e))
-
-    if stage == "Final":
-        for r in clean:
-            if r["quote_status"] == "Quote received" and r["data_basis"] != "Quote":
-                errors.append(f"{r['name']}: quote received, so data_basis must be 'Quote'")
-    if w.get("price", 0) > 0 and not any(r["unit_price"] for r in clean):
-        errors.append("weights.price > 0 but no vendor has a unit_price")
-
-    rec = d.get("recommendation") or {}
-    sources = d.get("sources") or []
-    if not sources:
-        errors.append("sources: at least one source row is required (where did the data come from?)")
-
-    if errors:
-        raise DataError("\n".join(f"- {e}" for e in errors))
-    return stage, rfq_id, req, w, clean, rec, sources
-
-
-# ---------------------------------------------------------------- sheets
-DET_HEADERS = [
-    "#", "Vendor", "Type", "India Rank", "HQ", "North India Plant / Depot", "Distance to Site (km)",
-    "Lead Time (days)", "Dealer / Service Network", "Unit Price (₹, ex-GST)", "GST %", "Freight / Unit (₹)",
-    "Landed Cost / Unit (₹)", "MOQ", "Advance %", "Credit Days", "Payment Terms (as stated)", "Warranty",
-    "Certifications", "Price Validity", "North India Score (0-10)", "North India Reason", "Data Basis",
-]
-DET_WIDTHS = [4, 26, 16, 10, 16, 30, 12, 10, 26, 14, 8, 12, 14, 14, 10, 10, 30, 16, 20, 14, 12, 36, 14]
-DET_FIRST = 4   # first vendor row on Details
+            errs.append(str(e))
+            pr = []
+        status = v.get("quote_status") if v.get("quote_status") in QUOTE_STATUSES else "Not sent"
+        basis = v.get("data_basis") if v.get("data_basis") in DATA_BASIS else "Web research"
+        if status == "Quote received" and basis != "Quote":
+            errs.append(f"{tag}: quote received, so data_basis must be 'Quote'")
+        vendors.append({
+            "name": name, "prices": pr,
+            "location": _txt(v.get("location")), "freight_insurance": _txt(v.get("freight_insurance")),
+            "payment_terms": _txt(v.get("payment_terms")), "lead_time": _txt(v.get("lead_time")),
+            "contact_name": _txt(v.get("contact_name")), "contact_email": _txt(v.get("contact_email")),
+            "contact_phone": _txt(v.get("contact_phone")), "rfq_sent_date": _txt(v.get("rfq_sent_date")),
+            "quote_status": status, "quote_received_date": _txt(v.get("quote_received_date")),
+            "quote_ref": _txt(v.get("quote_ref")), "follow_up_due": _txt(v.get("follow_up_due")),
+            "data_basis": basis, "remarks": _txt(v.get("remarks")),
+        })
+    if errs:
+        raise DataError("\n".join(f"- {e}" for e in errs))
+    return stage, rfq_id, req, items, vendors
 
 
-def build_details(ws, req, vendors):
-    ws.title = "Details"
-    ws["A1"] = "Vendor Details"
-    ws["A1"].font = T_FONT
-    ws["A2"] = f"Item: {req.get('item')}  |  Delivery: {req.get('delivery_city')}  |  'Not available' = data not found / not quoted"
-    ws["A2"].font = S_FONT
-    header_row(ws, 3, DET_HEADERS, DET_WIDTHS)
+# ---------------------------------------------------------------- row shifting
+def shift_rows_down(ws, start_row, k):
+    """Move rows start_row..max_row down by k, keeping values, styles, heights and merges."""
+    if k <= 0:
+        return
+    max_row, max_col = ws.max_row, ws.max_column
+    moved = [m for m in list(ws.merged_cells.ranges) if m.min_row >= start_row]
+    for m in moved:
+        ws.unmerge_cells(str(m))
+    for r in range(max_row, start_row - 1, -1):
+        for c in range(1, max_col + 1):
+            src, dst = ws.cell(row=r, column=c), ws.cell(row=r + k, column=c)
+            dst.value = src.value
+            dst._style = copy.copy(src._style)
+            src.value = None
+        h = ws.row_dimensions[r].height
+        ws.row_dimensions[r + k].height = h
+        ws.row_dimensions[r].height = None
+    for m in moved:
+        ws.merge_cells(start_row=m.min_row + k, start_column=m.min_col,
+                       end_row=m.max_row + k, end_column=m.max_col)
+
+
+def copy_row_style(ws, src_row, dst_row):
+    for c in range(1, ws.max_column + 1):
+        ws.cell(row=dst_row, column=c)._style = copy.copy(ws.cell(row=src_row, column=c)._style)
+
+
+# ---------------------------------------------------------------- build
+def fill_sheet1(ws, req, items, vendors):
+    n = len(items)
+    extra = max(0, n - TEMPLATE_ITEM_ROWS)
+    if extra:
+        shift_rows_down(ws, TOTAL_ROW, extra)
+        for r in range(ITEM_FIRST + TEMPLATE_ITEM_ROWS, ITEM_FIRST + n):
+            copy_row_style(ws, ITEM_FIRST + TEMPLATE_ITEM_ROWS - 1, r)
+            ws.row_dimensions[r].height = ws.row_dimensions[ITEM_FIRST].height
+    total_row = TOTAL_ROW + extra
+    last_item = ITEM_FIRST + max(n, TEMPLATE_ITEM_ROWS) - 1
+    if extra and ws.print_area:   # keep the template's print area covering the moved footer
+        m = re.search(r"\$([A-Z]+)\$(\d+):\$([A-Z]+)\$(\d+)", str(ws.print_area))
+        if m:
+            ws.print_area = f"{m.group(1)}{m.group(2)}:{m.group(3)}{int(m.group(4)) + extra}"
+
+    ws[REQ_NAME_CELL] = req["name"]
+    ws[REQ_DEPT_CELL] = req["department"]
+
+    for k in range(max(n, TEMPLATE_ITEM_ROWS)):
+        r = ITEM_FIRST + k
+        it = items[k] if k < n else None
+        ws.cell(row=r, column=1, value=f"I{k + 1}" if it else None)
+        ws.cell(row=r, column=2, value=it["description"] if it else None)
+        ws.cell(row=r, column=3, value=it["qty"] if it else None)
+        ws.cell(row=r, column=4, value=it["uom"] if it else None)
+        for i in range(MAX_VENDORS):
+            nc, pc, ac = vcols(i)
+            v = vendors[i] if i < len(vendors) else None
+            if it and v:
+                ws.cell(row=r, column=nc, value=v["name"])
+                ws.cell(row=r, column=pc, value=v["prices"][k] if k < len(v["prices"]) else None)
+                p, q = get_column_letter(pc), f"$C{r}"
+                ws.cell(row=r, column=ac, value=f'=IF(AND(ISNUMBER({q}),ISNUMBER({p}{r})),{q}*{p}{r},"")')
+            else:
+                for c in (nc, pc, ac):
+                    ws.cell(row=r, column=c, value=None)
+
     for i in range(MAX_VENDORS):
-        r = DET_FIRST + i
+        nc, pc, ac = vcols(i)
         v = vendors[i] if i < len(vendors) else None
-        g = lambda k: (v.get(k) if v else None)
-
-        def put(col, key=None, value=None, fmt=None):
-            val = value if key is None else g(key)
-            if val is None:
-                val = NA if v else "—"
-            body(ws.cell(row=r, column=col), val, fmt)
-
-        put(1, value=i + 1)
-        put(2, "name"); put(3, "type"); put(4, "india_rank", fmt="0"); put(5, "hq")
-        put(6, "north_facility"); put(7, "distance_km", fmt="#,##0"); put(8, "lead_time_days", fmt="0")
-        put(9, "dealer_network"); put(10, "unit_price", fmt="₹#,##0.00"); put(11, "gst_pct", fmt="0.0")
-        put(12, "freight_per_unit", fmt="₹#,##0.00")
-        # Landed cost = price + freight (ex-GST; GST shown separately as it is usually input credit)
-        body(ws.cell(row=r, column=13),
-             f'=IF(ISNUMBER(J{r}),J{r}+IF(ISNUMBER(L{r}),L{r},0),"{NA if v else "—"}")',
-             "₹#,##0.00", bold=True)
-        put(14, "moq"); put(15, "advance_pct", fmt="0"); put(16, "credit_days", fmt="0")
-        put(17, "payment_terms"); put(18, "warranty"); put(19, "certifications"); put(20, "price_validity")
-        put(21, "north_score", fmt="0.0"); put(22, "north_reason"); put(23, "data_basis")
-        if v and v["data_basis"] != "Quote":
-            for col in (10, 12, 15, 16, 17):
-                ws.cell(row=r, column=col).fill = fill(GREY)
-        ws.row_dimensions[r].height = 48
-    ws.freeze_panes = "C4"
-    n = DET_FIRST + MAX_VENDORS + 1
-    ws.cell(row=n, column=1, value="Grey cells = estimate / web research, not from a vendor quote. "
-            "Landed cost = Unit price + Freight (ex-GST).").font = S_FONT
+        a = get_column_letter(ac)
+        ws.cell(row=total_row, column=ac,
+                value=f'=IF(COUNT({a}{ITEM_FIRST}:{a}{last_item})=0,"",SUM({a}{ITEM_FIRST}:{a}{last_item}))'
+                if v else None)
+        for key, base_row in FOOTER.items():
+            ws.cell(row=base_row + extra, column=nc, value=v[key] if v else None)
 
 
-DEC_FIRST = 14  # first vendor row on Decision
+TRK_HEADERS = ["#", "Vendor", "Contact Person", "Email", "Phone", "RFQ Sent On", "Quote Status",
+               "Quote Received On", "Quote Ref", "Follow-up Due", "Data Basis", "Remarks"]
+TRK_WIDTHS = [5, 28, 20, 30, 16, 13, 16, 16, 16, 13, 14, 40]
+TRK_HDR_ROW, TRK_FIRST = 4, 5
 
 
-def build_decision(ws, stage, rfq_id, req, w, vendors, rec):
-    ws.title = "Decision"
-    widths = [4, 28, 16, 14, 14, 14, 14, 16, 10, 18, 40]
-    for i, wd in enumerate(widths, start=1):
-        ws.column_dimensions[get_column_letter(i)].width = wd
-
-    ws.merge_cells("A1:K1")
-    ws["A1"] = f"Purchase Vendor Comparison — {stage.upper()}"
-    ws["A1"].font = T_FONT
-
-    info = [
-        ("RFQ ID", rfq_id), ("Item / Spec", f"{req.get('item')} — {req.get('spec') or ''}".strip(" —")),
-        ("Quantity", req.get("quantity")), ("Delivery City", req.get("delivery_city")),
-        ("Required By", req.get("required_by") or NA), ("Prepared On", req.get("date") or date.today().isoformat()),
-    ]
-    for k, (label, val) in enumerate(info):
-        r = 3 + k // 2
-        col = 1 + (k % 2) * 5
-        ws.merge_cells(start_row=r, start_column=col, end_row=r, end_column=col + 1)
-        body(ws.cell(row=r, column=col), label, bold=True, bg=LIGHT)
-        ws.cell(row=r, column=col + 1).border = BORDER
-        ws.merge_cells(start_row=r, start_column=col + 2, end_row=r, end_column=col + 4)
-        body(ws.cell(row=r, column=col + 2), str(val))
-        for cc in range(col + 3, col + 5):
-            ws.cell(row=r, column=cc).border = BORDER
-
-    # weights (editable)
-    body(ws.cell(row=7, column=1), None)
-    ws.merge_cells("A7:B7")
-    body(ws["A7"], "SOP Weights (edit yellow cells)", bold=True, bg=LIGHT)
-    labels = [("India Top-5 Rank", "rank"), ("North India Suitability", "north"),
-              ("Payment Terms", "payment"), ("Landed Price", "price")]
-    for j, (lab, key) in enumerate(labels):
-        body(ws.cell(row=8, column=3 + j), lab, bold=True, bg=LIGHT, align=CENTER)
-        body(ws.cell(row=9, column=3 + j), w[key] / 100, "0%", bg=INPUT, align=CENTER)
-    body(ws.cell(row=8, column=7), "Total", bold=True, bg=LIGHT, align=CENTER)
-    body(ws.cell(row=9, column=7), "=SUM(C9:F9)", "0%", bold=True, align=CENTER)
-    ws["H9"] = '=IF(ROUND(G9,4)<>1,"⚠ Weights must total 100%","✓")'
-    ws["H9"].font = B_FONT
-
-    # recommendation line (formula-driven so it follows weight edits)
-    last = DEC_FIRST + MAX_VENDORS - 1
-    ws.merge_cells("A11:B11")
-    body(ws["A11"], "RECOMMENDED VENDOR", bold=True, bg=GREEN)
-    ws.merge_cells("C11:K11")
-    body(ws["C11"],
-         f'=IFERROR(INDEX(B{DEC_FIRST}:B{last},MATCH(1,I{DEC_FIRST}:I{last},0))&"  —  Score "'
-         f'&TEXT(MAX(H{DEC_FIRST}:H{last}),"0")&"/100","Not available")',
-         bold=True, bg=GREEN)
-    ws["C11"].font = Font(name="Calibri", bold=True, size=14, color="006100")
-
-    hdr = ["#", "Vendor", "Type", "India Rank Score (0-10)", "North India Score (0-10)",
-           "Payment Score (0-10)", "Price Score (0-10)", "Weighted Total (/100)", "Rank", "Quote Status",
-           "Key Note"]
-    header_row(ws, DEC_FIRST - 1, hdr)
-    for i in range(MAX_VENDORS):
-        r = DEC_FIRST + i
-        d = DET_FIRST + i
-        v = vendors[i] if i < len(vendors) else None
-        body(ws.cell(row=r, column=1), i + 1, align=CENTER)
-        if not v:
-            for col in range(2, 12):
-                body(ws.cell(row=r, column=col), "—", align=CENTER)
-            continue
-        body(ws.cell(row=r, column=2), f"=Details!B{d}", bold=True)
-        body(ws.cell(row=r, column=3), f"=Details!C{d}")
-        # Rank score: #1 -> 10 ... #5 -> 6; not in top list -> 3
-        body(ws.cell(row=r, column=4), f"=IF(ISNUMBER(Details!D{d}),MAX(0,11-Details!D{d}),3)", "0.0", align=CENTER)
-        body(ws.cell(row=r, column=5), f"=Details!U{d}", "0.0", align=CENTER)
-        # Payment score: 4 + credit_days/10 - advance%*0.04, capped 0..10; unknown -> 5 (neutral)
-        body(ws.cell(row=r, column=6),
-             f"=IF(AND(NOT(ISNUMBER(Details!O{d})),NOT(ISNUMBER(Details!P{d}))),5,"
-             f"MAX(0,MIN(10,4+IF(ISNUMBER(Details!P{d}),Details!P{d},0)/10"
-             f"-IF(ISNUMBER(Details!O{d}),Details!O{d},0)*0.04)))", "0.0", align=CENTER)
-        # Price score: lowest landed cost -> 10, others proportional; unknown -> 5 (neutral)
-        body(ws.cell(row=r, column=7),
-             f"=IF(ISNUMBER(Details!M{d}),10*MIN(Details!M${DET_FIRST}:M${DET_FIRST + MAX_VENDORS - 1})/Details!M{d},5)",
-             "0.0", align=CENTER)
-        score = f"ROUND(10*SUMPRODUCT(D{r}:G{r},$C$9:$F$9)/$G$9,1)"
-        if stage == "Final":   # only vendors who actually quoted can win the final comparison
-            score = f'IF(J{r}="Quote received",{score},"No quote")'
-        body(ws.cell(row=r, column=8), "=" + score, "0.0", bold=True, align=CENTER)
-        body(ws.cell(row=r, column=9),
-             f'=IF(ISNUMBER(H{r}),RANK(H{r},$H${DEC_FIRST}:$H${DEC_FIRST + len(vendors) - 1}),"—")',
-             "0", bold=True, align=CENTER)
-        body(ws.cell(row=r, column=10), f"='RFQ Tracker'!G{DET_FIRST + i}", align=CENTER)
-        body(ws.cell(row=r, column=11), v["north_reason"] if v["north_reason"] != NA else v["remarks"])
-        ws.row_dimensions[r].height = 36
-
-    ws.conditional_formatting.add(
-        f"I{DEC_FIRST}:I{last}", CellIsRule(operator="equal", formula=["1"], fill=fill(GREEN)))
-    ws.conditional_formatting.add(
-        f"H{DEC_FIRST}:H{last}", CellIsRule(operator="greaterThanOrEqual", formula=["75"], fill=fill(GREEN)))
-
-    # narrative
-    r = last + 2
-    blocks = [("Why this vendor", rec.get("reasons")), ("Risks / watch-outs", rec.get("risks")),
-              ("Next steps", rec.get("next_steps"))]
-    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=2)
-    body(ws.cell(row=r, column=1), "Summary", bold=True, bg=LIGHT)
-    ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=11)
-    body(ws.cell(row=r, column=3), _txt(rec.get("summary")))
-    ws.row_dimensions[r].height = 48
-    for title, items in blocks:
-        r += 1
-        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=2)
-        body(ws.cell(row=r, column=1), title, bold=True, bg=LIGHT)
-        ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=11)
-        text = "\n".join(f"• {x}" for x in (items or [])) or NA
-        body(ws.cell(row=r, column=3), text)
-        ws.row_dimensions[r].height = max(20, 16 * (text.count("\n") + 1))
-    r += 2
-    note = ("PRELIMINARY: based on web research and estimates. Send RFQs and use the FINAL sheet for the "
-            "purchase decision." if stage == "Preliminary" else
-            "FINAL: based on vendor quotations received. Verify quote validity before issuing the PO.")
-    ws.cell(row=r, column=1, value=note).font = Font(name="Calibri", italic=True, bold=True, color="C00000")
-    ws.cell(row=r + 1, column=1, value=(
-        "Scoring: Rank score = 11 − India rank (not ranked = 3). Payment score = 4 + credit days/10 − advance%×0.04 "
-        "(0–10; unknown = 5). Price score = 10 × lowest landed cost ÷ this vendor's landed cost (unknown = 5). "
-        f"North India score per reference/scoring.md. Format v{FORMAT_VERSION}.")).font = S_FONT
-    ws.freeze_panes = f"A{DEC_FIRST}"
-
-
-RFQ_HEADERS = ["#", "Vendor", "Contact Person", "Email", "Phone", "RFQ Sent On", "Quote Status",
-               "Quote Received On", "Quote Ref", "Follow-up Due", "Remarks"]
-RFQ_WIDTHS = [4, 26, 20, 28, 16, 13, 16, 15, 16, 13, 36]
-
-
-def build_rfq(ws, rfq_id, vendors):
-    ws.title = "RFQ Tracker"
-    ws["A1"] = f"RFQ Tracker — {rfq_id}"
-    ws["A1"].font = T_FONT
-    ws["A2"] = f"Search your mailbox for '{rfq_id}' to find all RFQ emails and replies."
-    ws["A2"].font = S_FONT
-    header_row(ws, 3, RFQ_HEADERS, RFQ_WIDTHS)
+def build_tracker(wb, stage, rfq_id, vendors):
+    ws = wb.create_sheet("RFQ Tracker")
+    ws.sheet_view.showGridLines = False
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(TRK_HEADERS))
+    ws["A1"] = "RFQ Tracker"
+    ws["A1"].font = Font(name="Calibri", bold=True, size=16)
+    ws["A1"].alignment = Alignment(horizontal="center")
+    ws["A2"], ws["B2"] = "RFQ ID", rfq_id
+    ws["D2"], ws["E2"] = "Stage", stage
+    ws["G2"], ws["H2"] = "Format", f"v{FORMAT_VERSION}"
+    for c in ("A2", "D2", "G2"):
+        ws[c].font = Font(name="Calibri", bold=True)
+    for c in ("B2", "E2", "H2"):
+        ws[c].font = Font(name="Calibri", bold=True, color=NAVY)
+    for col, (h, w) in enumerate(zip(TRK_HEADERS, TRK_WIDTHS), start=1):
+        cell = ws.cell(row=TRK_HDR_ROW, column=col, value=h)
+        cell.font = Font(name="Calibri", bold=True, color=WHITE)
+        cell.fill = PatternFill("solid", start_color=NAVY, end_color=NAVY)
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = BORDER
+        ws.column_dimensions[get_column_letter(col)].width = w
+    ws.row_dimensions[TRK_HDR_ROW].height = 30
     dv = DataValidation(type="list", formula1='"' + ",".join(QUOTE_STATUSES) + '"', allow_blank=True)
+    dv2 = DataValidation(type="list", formula1='"' + ",".join(DATA_BASIS) + '"', allow_blank=True)
     ws.add_data_validation(dv)
+    ws.add_data_validation(dv2)
     for i in range(MAX_VENDORS):
-        r = DET_FIRST + i
+        r = TRK_FIRST + i
         v = vendors[i] if i < len(vendors) else None
-        vals = [i + 1, f"=Details!B{r}" if v else "—"] + (
-            [v["contact_name"], v["contact_email"], v["contact_phone"], v["rfq_sent_date"], v["quote_status"],
-             v["quote_received_date"], v["quote_ref"], v["follow_up_due"], v["remarks"]] if v else ["—"] * 9)
+        vals = [i + 1] + ([v["name"], v["contact_name"], v["contact_email"], v["contact_phone"],
+                           v["rfq_sent_date"], v["quote_status"], v["quote_received_date"], v["quote_ref"],
+                           v["follow_up_due"], v["data_basis"], v["remarks"]] if v else [None] * 11)
         for col, val in enumerate(vals, start=1):
-            body(ws.cell(row=r, column=col), val, align=CENTER if col in (1, 6, 7, 8, 10) else WRAP)
+            cell = ws.cell(row=r, column=col, value=val)
+            cell.border = BORDER
+            cell.font = Font(name="Calibri", bold=(col == 2))
+            cell.alignment = Alignment(vertical="top", wrap_text=True,
+                                       horizontal="center" if col in (1, 6, 7, 8, 10, 11) else None)
+            if col == 2:
+                cell.fill = PatternFill("solid", start_color=LIGHT, end_color=LIGHT)
         if v:
             dv.add(ws.cell(row=r, column=7))
+            dv2.add(ws.cell(row=r, column=11))
         ws.row_dimensions[r].height = 30
-    rng = f"G{DET_FIRST}:G{DET_FIRST + MAX_VENDORS - 1}"
-    ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=['"Quote received"'], fill=fill(GREEN)))
-    ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=['"No response"'], fill=fill("FFC7CE")))
-    r = DET_FIRST + MAX_VENDORS + 1
-    ws.cell(row=r, column=1, value="Quotes received:").font = B_FONT
-    ws.cell(row=r, column=3, value=f'=COUNTIF({rng},"Quote received")&" of "&COUNTIF({rng},"<>—")').font = B_FONT
-
-
-SRC_HEADERS = ["Vendor", "Field", "Value", "Source", "Link / Document", "Basis"]
-SRC_WIDTHS = [26, 22, 30, 34, 50, 14]
-
-
-def build_sources(ws, sources):
-    ws.title = "Sources"
-    ws["A1"] = "Sources & Assumptions"
-    ws["A1"].font = T_FONT
-    header_row(ws, 3, SRC_HEADERS, SRC_WIDTHS)
-    for i, s in enumerate(sources):
-        r = 4 + i
-        basis = s.get("basis") if s.get("basis") in DATA_BASIS else "Estimate"
-        vals = [_txt(s.get("vendor")), _txt(s.get("field")), _txt(s.get("value")), _txt(s.get("source")),
-                _txt(s.get("url")), basis]
-        for col, val in enumerate(vals, start=1):
-            c = body(ws.cell(row=r, column=col), val)
-            if col == 5 and isinstance(val, str) and val.startswith("https://"):
-                c.hyperlink = val
-                c.font = Font(name="Calibri", size=11, color="0563C1", underline="single")
-    ws.freeze_panes = "A4"
+    rng = f"G{TRK_FIRST}:G{TRK_FIRST + MAX_VENDORS - 1}"
+    green = PatternFill("solid", start_color="C6EFCE", end_color="C6EFCE")
+    red = PatternFill("solid", start_color="FFC7CE", end_color="FFC7CE")
+    ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=['"Quote received"'], fill=green))
+    ws.conditional_formatting.add(rng, CellIsRule(operator="equal", formula=['"No response"'], fill=red))
+    r = TRK_FIRST + MAX_VENDORS + 1
+    ws.cell(row=r, column=1, value="Quotes received:").font = Font(name="Calibri", bold=True)
+    ws.cell(row=r, column=3, value=f'=COUNTIF({rng},"Quote received")&" of "&COUNTA(B{TRK_FIRST}:B{TRK_FIRST + MAX_VENDORS - 1})'
+            ).font = Font(name="Calibri", bold=True)
+    ws.cell(row=r + 1, column=1, value=(
+        "Data Basis: 'Quote' = from the vendor's written quotation; 'Web research' / 'Estimate' = figures on the "
+        "Purchase Comparison sheet are indicative only, not confirmed by the vendor.")).font = Font(
+        name="Calibri", italic=True, size=9, color="666666")
+    ws.freeze_panes = f"C{TRK_FIRST}"
+    ws.page_setup.orientation = "landscape"
 
 
 def build(data, out):
-    stage, rfq_id, req, w, vendors, rec, sources = validate(data)
-    wb = Workbook()
-    build_decision(wb.active, stage, rfq_id, req, w, vendors, rec)
-    build_details(wb.create_sheet(), req, vendors)
-    build_rfq(wb.create_sheet(), rfq_id, vendors)
-    build_sources(wb.create_sheet(), sources)
-    for ws in wb.worksheets:
-        ws.sheet_view.showGridLines = False
-        ws.page_setup.orientation = "landscape"
-        ws.page_setup.fitToWidth = 1
-    wb.properties.title = f"Vendor Comparison {rfq_id} ({stage})"
+    stage, rfq_id, req, items, vendors = validate(data)
+    wb = load_workbook(TEMPLATE)
+    if wb.sheetnames != [SHEET1]:
+        raise DataError(f"template must contain exactly one sheet named '{SHEET1}'")
+    fill_sheet1(wb[SHEET1], req, items, vendors)
+    build_tracker(wb, stage, rfq_id, vendors)
+    wb.active = 0
+    wb.properties.title = f"Purchase Quotation Comparative {rfq_id} ({stage})"
     wb.properties.subject = f"format v{FORMAT_VERSION}"
     wb.save(out)
+
+
+# ---------------------------------------------------------------- read back
+def read(path):
+    wb = load_workbook(path)
+    if SHEET1 not in wb.sheetnames or "RFQ Tracker" not in wb.sheetnames:
+        raise DataError(f"not a comparison workbook: needs sheets '{SHEET1}' and 'RFQ Tracker'")
+    ws, tr = wb[SHEET1], wb["RFQ Tracker"]
+    total_row = next(r for r in range(ITEM_FIRST, ws.max_row + 1)
+                     if str(ws.cell(row=r, column=1).value or "").strip().lower() == "total amount")
+    extra = total_row - TOTAL_ROW
+    item_rows = [r for r in range(ITEM_FIRST, total_row) if ws.cell(row=r, column=2).value not in (None, "")]
+    items = [{"description": ws.cell(row=r, column=2).value, "qty": ws.cell(row=r, column=3).value,
+              "uom": ws.cell(row=r, column=4).value} for r in item_rows]
+    vendors = []
+    for i in range(MAX_VENDORS):
+        tr_row = TRK_FIRST + i
+        name = tr.cell(row=tr_row, column=2).value
+        if not name:
+            continue
+        nc, pc, _ = vcols(i)
+        t = [tr.cell(row=tr_row, column=c).value for c in range(1, len(TRK_HEADERS) + 1)]
+        vendors.append({
+            "name": name,
+            "prices": [ws.cell(row=r, column=pc).value for r in item_rows],
+            **{key: ws.cell(row=base + extra, column=nc).value for key, base in FOOTER.items()},
+            "contact_name": t[2], "contact_email": t[3], "contact_phone": t[4], "rfq_sent_date": t[5],
+            "quote_status": t[6], "quote_received_date": t[7], "quote_ref": t[8], "follow_up_due": t[9],
+            "data_basis": t[10], "remarks": t[11],
+        })
+    return {"stage": tr["E2"].value, "rfq_id": tr["B2"].value,
+            "requisitioner": {"name": ws[REQ_NAME_CELL].value, "department": ws[REQ_DEPT_CELL].value},
+            "items": items, "vendors": vendors}
 
 
 EXAMPLE = {
     "stage": "Preliminary",
     "rfq_id": "RFQ-TMT-LDH-20261202",
-    "request": {"item": "TMT Bars", "spec": "Fe 500D, 12 mm, IS 1786", "quantity": "200 MT / month",
-                "delivery_city": "Ludhiana, Punjab", "required_by": "2027-01-15", "date": "2026-12-02"},
-    "weights": {"rank": 30, "north": 40, "payment": 30, "price": 0},
+    "requisitioner": {"name": None, "department": None},
+    "items": [{"description": "TMT Bar Fe 500D, 12 mm, IS 1786", "qty": 200, "uom": "MT"}],
     "vendors": [{
-        "name": "Example Steel Ltd", "type": "Manufacturer", "india_rank": 1, "hq": "Mumbai",
-        "north_india_facility": "Stockyard, Mandi Gobindgarh (Punjab)", "distance_km": 60, "lead_time_days": 5,
-        "dealer_network": "12 dealers in Punjab", "unit_price": None, "gst_pct": 18, "freight_per_unit": None,
-        "moq": "25 MT", "advance_pct": 0, "credit_days": 30, "payment_terms": "Typical: 30 days credit (estimate)",
-        "warranty": NA, "certifications": "BIS IS 1786", "price_validity": NA,
-        "north_india_score": 9, "north_india_reason": "Stockyard 60 km from site; 5-day lead time",
-        "data_basis": "Web research", "contact_name": None, "contact_email": "sales@example.com",
-        "contact_phone": None, "quote_status": "Not sent", "remarks": ""}],
-    "recommendation": {"summary": "…", "reasons": ["…"], "risks": ["…"], "next_steps": ["Send RFQs"]},
-    "sources": [{"vendor": "Example Steel Ltd", "field": "North India facility", "value": "Mandi Gobindgarh",
-                 "source": "Company website - locations page", "url": "https://example.com", "basis": "Web research"}],
+        "name": "Example Steel Ltd", "prices": [None],
+        "location": "Stockyard, Mandi Gobindgarh (Punjab)", "freight_insurance": "Extra, ~₹800/MT (estimate)",
+        "payment_terms": "30 days credit (typical, estimate)", "lead_time": "5-7 days",
+        "contact_name": None, "contact_email": "sales@example.com", "contact_phone": None,
+        "quote_status": "Not sent", "data_basis": "Web research", "remarks": "Indicative only - RFQ pending",
+    }],
 }
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--input", help="JSON data file")
-    ap.add_argument("--output", help="output .xlsx path")
-    ap.add_argument("--example", action="store_true", help="print an example input JSON")
+    ap.add_argument("--input")
+    ap.add_argument("--output")
+    ap.add_argument("--read", metavar="XLSX")
+    ap.add_argument("--example", action="store_true")
     a = ap.parse_args()
-    if a.example:
-        print(json.dumps(EXAMPLE, indent=2, ensure_ascii=False))
-        return
-    if not a.input or not a.output:
-        ap.error("--input and --output are required")
-    with open(a.input, encoding="utf-8") as f:
-        data = json.load(f)
     try:
-        build(data, a.output)
+        if a.example:
+            print(json.dumps(EXAMPLE, indent=2, ensure_ascii=False))
+        elif a.read:
+            print(json.dumps(read(a.read), indent=2, ensure_ascii=False, default=str))
+        elif a.input and a.output:
+            with open(a.input, encoding="utf-8") as f:
+                build(json.load(f), a.output)
+            print(f"OK: {a.output} (format v{FORMAT_VERSION})")
+        else:
+            ap.error("use --input/--output, --read, or --example")
     except DataError as e:
-        print("DATA CHECK FAILED - fix the JSON and run again:\n" + str(e), file=sys.stderr)
+        print("DATA CHECK FAILED - fix the data and run again:\n" + str(e), file=sys.stderr)
         sys.exit(2)
-    print(f"OK: {a.output} (format v{FORMAT_VERSION})")
 
 
 if __name__ == "__main__":
