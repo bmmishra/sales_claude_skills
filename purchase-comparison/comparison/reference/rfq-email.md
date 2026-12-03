@@ -27,6 +27,8 @@ Please include the following in your quotation:
 7. Warranty or guarantee, and certifications (BIS, ISO, etc.)
 8. Dispatch location (plant or depot) for North India supply
 
+{ONLY IF THE VENDOR SELLS THROUGH DEALERS: "If supply to {DELIVERY_CITY} is handled by your authorised distributor, please forward this RFQ to them and copy us in your reply."}
+
 Please send your quotation by **{QUOTE_DEADLINE}**, replying to this email with the subject line unchanged (keep **{RFQ_ID}**).
 
 Regards,

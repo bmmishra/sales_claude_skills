@@ -82,9 +82,20 @@ Create the RFQ ID as `RFQ-<ITEM CODE, 2–6 letters>-<CITY CODE, 3 letters>-<YYY
    - dealers in the user's state
    - public IndiaMART listings (`site:indiamart.com <item> <city>`) for North India dealers
 3. **Payment terms.** Use any published terms, or typical terms clearly marked "(estimate)".
-4. **Indicative price**, only if publicly listed (price list, IndiaMART). Otherwise use `null`. **Never invent a price.**
-5. **Official sales contact**: email or phone from the vendor's website, for Stage 2.
+4. **Prices: a required step.** Follow `reference/research-recipes.md` section B for **every** vendor:
+   - work through the search order, with up to 3 attempts using different search terms
+   - prefer the delivery city or state
+   - convert every price to **ex-GST per the item's UOM** (e.g. ₹58.50/kg becomes 58500 per Ton), with freight kept out of the price
+   - record source, location and date in `remarks`
+   - **Never invent a price.** If there's no vendor price, use a market rate tagged as an estimate. If nothing is found after 3 attempts, leave it blank and explain.
+5. **Contacts: a required step.** Follow `reference/research-recipes.md` section A for **every** vendor:
+   - official contact page, then a regional or branch office near the delivery city, then the dealer locator, then toll-free, and directories only as a last resort
+   - target is **at least 1 email and 1 phone** per vendor, with up to 3 attempts
+   - office addresses before an individual's email
+   - label each contact's source in `remarks`
 6. If the user attached quotes, read them. Those figures win, and that vendor's `data_basis` is `"Quote"`.
+
+**Before building the sheet**, check that steps 4 and 5 were really done for every vendor. If any vendor is missing a price or a contact, run its remaining search attempts now. Don't hand over the sheet and wait for the user to ask again.
 
 Text rules for web figures (rows 12–15): add "(estimate)" or "(web)" inside the text, for example `30 days credit (estimate)`, so readers of Sheet 1 can see it isn't a quoted figure. In the RFQ Tracker, set `data_basis: "Web research"` or `"Estimate"`.
 
@@ -95,9 +106,12 @@ Text rules for web figures (rows 12–15): add "(estimate)" or "(web)" inside th
 - In chat, show:
   1. **Recommendation** in one line: vendor and main reason.
   2. **The SOP scorecard, in chat only** (it is not in the sheet), following `reference/scoring.md`: Vendor | India Rank | North India score and reason | Payment score | Weighted total. Default weights: Rank 30%, North India 40%, Payment 30%.
-  3. 2–3 risks or caveats, saying clearly which figures are estimates.
-  4. The download link.
-  5. Next step: *"Type **/comparison rfq** to prepare quotation request emails to these vendors."*
+  3. **Contact check** and **Price check** tables, in exactly the format of `reference/research-recipes.md` section C, with a line under each table for anything still missing.
+  4. 2–3 risks or caveats, saying clearly which figures are estimates.
+  5. The download link.
+  6. Next step: *"Type **/comparison rfq** to prepare quotation request emails to these vendors."*
+
+The same contact and price rules apply whenever vendors are added later, for example "add Kamdhenu". Research the new vendor fully before rebuilding.
 
 ---
 

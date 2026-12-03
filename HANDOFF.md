@@ -25,6 +25,7 @@
 - `build_sheet.py` v2.0 fills `assets/company_template.xlsx` (the company "Purchase Quotation Comparative") cell by cell. There are exactly 2 sheets: "Purchase Comparison" (company format; rows 6–7 are fixed headers) and "RFQ Tracker".
 - Stage 1 fills the sheet from web research, with "(estimate)" or "(web)" tags in the text. Stage 3 asks for the Requisitioner Name and Department and rebuilds the same file with quoted figures.
 - SOP scores are shown in chat only. `--read` turns an existing sheet back into JSON for editing. Extra items add rows in the same style.
+- 3 Dec: contacts and prices are now required research steps (reference/research-recipes.md): search order, 3 retries, unit/GST normalisation, check tables in chat.
 - Next: the user is testing in their personal claude.ai account. Fix whatever they report.
 
 ## Parked: sender alias (waiting on the IT team's decision)
