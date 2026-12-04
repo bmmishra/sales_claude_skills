@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vendor Comparison Agent</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#ffffff;--ink:#1b2430;--muted:#5d6b7a;--line:#dfe4ea;
+  --navy:#1f4e78;--navy-ink:#ffffff;--sky:#d9eaf7;--accent:#2f7d5b;--accent-bg:#e3f3ea;
+  --warn:#9a6700;--warn-bg:#fff4d6;--user:#1f4e78;--user-ink:#fff;--bot:#eef1f5;
+  --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f141a;--card:#171e26;--ink:#e6ebf0;--muted:#9aa7b4;--line:#2a3440;
+  --navy:#3d78ad;--sky:#1d3347;--accent:#5fc497;--accent-bg:#173126;--warn:#e8b54a;--warn-bg:#33290f;
+  --user:#3d78ad;--bot:#202a35;--shadow:none}}
+:root[data-theme="dark"]{
+  --bg:#0f141a;--card:#171e26;--ink:#e6ebf0;--muted:#9aa7b4;--line:#2a3440;
+  --navy:#3d78ad;--sky:#1d3347;--accent:#5fc497;--accent-bg:#173126;--warn:#e8b54a;--warn-bg:#33290f;
+  --user:#3d78ad;--bot:#202a35;--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 16px 48px}
+header h1{margin:0 0 4px;font-size:26px}
+header p{margin:0;color:var(--muted)}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--warn-bg);color:var(--warn);margin-left:6px;vertical-align:middle}
+/* flow */
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch;margin:24px 0}
+.step{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;text-align:left;color:inherit;font:inherit;box-shadow:var(--shadow);transition:border-color .2s,transform .2s}
+.step:hover{transform:translateY(-2px)}
+.step.active{border-color:var(--navy)}
+.step .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--navy);color:var(--navy-ink);font-weight:700;font-size:13px;margin-right:6px}
+.step code{display:block;margin:8px 0 4px;font-size:13px;color:var(--navy);font-weight:600}
+.step small{color:var(--muted)}
+.arrow{display:grid;place-items:center;color:var(--muted);font-size:22px}
+/* stage panel */
+.panel{display:grid;grid-template-columns:1fr 1.15fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:340px}
+.msg{max-width:92%;padding:10px 12px;border-radius:12px;white-space:pre-line;font-size:14px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.msg.show{opacity:1;transform:none}
+.msg.user{align-self:flex-end;background:var(--user);color:var(--user-ink);border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--bot);border-bottom-left-radius:4px}
+.msg.tool{align-self:flex-start;background:transparent;border:1px dashed var(--line);color:var(--muted);font-size:13px}
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+button.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:9px;font:inherit;font-size:14px;cursor:pointer}
+button.btn.primary{background:var(--navy);border-color:var(--navy);color:var(--navy-ink)}
+/* output */
+.out{opacity:.25;transition:opacity .4s}
+.out.show{opacity:1}
+.sheet{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:560px}
+th,td{border:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:top}
+th{background:var(--navy);color:var(--navy-ink);font-weight:600;text-align:center}
+th.sub{background:var(--sky);color:var(--ink)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.total td{background:var(--line);font-weight:700}
+.est{color:var(--warn)}
+.ok{color:var(--accent);font-weight:600}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px}
+.pill.g{background:var(--accent-bg);color:var(--accent)}
+.pill.y{background:var(--warn-bg);color:var(--warn)}
+.email{border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;white-space:pre-line}
+.email b{color:var(--navy)}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.rec{background:var(--accent-bg);color:var(--accent);border-radius:8px;padding:10px 12px;font-weight:600;margin-bottom:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:24px}
+footer{margin-top:28px;font-size:12px;color:var(--muted)}
+@media (max-width:820px){
+  .flow{grid-template-columns:1fr}
+  .arrow{transform:rotate(90deg)}
+  .panel{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.msg,.out,.step{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Purchase Vendor Comparison Agent <span class="tag">Demo · sample data</span></h1>
+    <p>Three commands take the purchase team from a requirement to an approved comparative, in the company's own Excel format.</p>
+  </header>
+
+  <nav class="flow" aria-label="Workflow stages">
+    <button class="step active" data-stage="0"><span class="n">1</span><b>Research</b>
+      <code>/comparison start</code><small>Top 5 vendors → comparative filled from web research</small></button>
+    <div class="arrow" aria-hidden="true">→</div>
+    <button class="step" data-stage="1"><span class="n">2</span><b>Request quotes</b>
+      <code>/comparison rfq</code><small>One RFQ email per vendor → Gmail drafts + tracker</small></button>
+    <div class="arrow" aria-hidden="true">→</div>
+    <button class="step" data-stage="2"><span class="n">3</span><b>Check &amp; finalise</b>
+      <code>/comparison check RFQ-…</code><small>Find replies → same sheet updated with quoted prices</small></button>
+  </nav>
+
+  <section class="panel">
+    <div class="card">
+      <h3>Chat with the agent</h3>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <div class="controls">
+        <button class="btn primary" id="play">▶ Play this stage</button>
+        <button class="btn" id="next">Next stage →</button>
+        <button class="btn" id="all">▶ Play all 3</button>
+      </div>
+    </div>
+    <div class="card out" id="out"></div>
+  </section>
+
+  <div class="legend">
+    <span><span class="pill y">estimate / web</span> not confirmed by vendor</span>
+    <span><span class="pill g">quote</span> from vendor's written quotation</span>
+    <span>Excel format is locked: built only by the agent's script</span>
+  </div>
+  <footer>Sample vendors and figures are illustrative only. Real runs use live web search, the purchase Gmail inbox and uploaded quotes.</footer>
+</div>
+
+<script>
+const V = ["Vendor A","Vendor B","Vendor C","Vendor D","Vendor E"];
+const STAGES = [
+ { chat: [
+   ["user","/comparison start"],
+   ["bot","🛒 New Vendor Comparison. Please fill and send:\n1. Item & specification\n2. Quantity & unit\n3. Delivery city (North India)\n4. Required by\n5. Must-have conditions"],
+   ["user","1. TMT bar Fe 500D, 10 mm\n2. 30 Ton\n3. Kashipur\n4. 15 Dec\n5. BIS certified"],
+   ["tool","🔎 Searching India's top TMT brands · North India plants & depots · price lists · contact pages…"],
+   ["bot","Reference: RFQ-TMT-KSP-20261203\n✅ Recommended: Vendor A, mill in Kashipur, 1–3 day delivery.\n📋 Contact check: 5/5 email + phone\n💰 Price check: 4 web prices, 1 market estimate\n📎 Purchase_Comparative_RFQ-TMT-KSP-20261203.xlsx"]
+ ], out: () => `
+   <h3>Output: comparative (research stage)</h3>
+   <div class="rec">Recommended: Vendor A · SOP score 78/100 (scorecard shown in chat)</div>
+   ${sheet([58500,63000,64500,62500,null],[ "web","web","web","web","est"])}
+   <p class="note">Sheet 1 = company format (rows 6–7 fixed headers). Sheet 2 = RFQ Tracker with contacts and data basis.</p>`},
+ { chat: [
+   ["user","/comparison rfq"],
+   ["bot","Sender name, designation and quote deadline? (asked once)"],
+   ["user","Rahul, Purchase Exec, by 10 Dec"],
+   ["tool","✉️ Creating 5 Gmail drafts with RFQ-TMT-KSP-20261203 in the subject…"],
+   ["bot","✅ 5 drafts ready in Gmail → Drafts. Review and press Send.\nTracker updated: status \"RFQ sent\", follow-up due 10 Dec.\n(The agent never sends email itself.)"]
+ ], out: () => `
+   <h3>Output: RFQ email draft (1 of 5)</h3>
+   <div class="email"><b>Subject:</b> RFQ-TMT-KSP-20261203 | Request for Quotation: TMT bar | Prakas
+<b>To:</b> sales@vendor-a.example
+
+Dear Sales Team,
+Please quote for: TMT bar Fe 500D 10 mm · 30 Ton · Kashipur · by 15 Dec.
+Include: unit price (ex-GST) & GST %, freight, MOQ, lead time,
+<b>payment terms (advance % / credit days)</b>, validity, warranty, dispatch location.
+Kindly reply by 10 Dec keeping the RFQ number in the subject.
+
+Regards, Rahul · Purchase Department</div>
+   <div class="sheet" style="margin-top:12px">${tracker(["RFQ sent","RFQ sent","RFQ sent","RFQ sent","RFQ sent"])}</div>`},
+ { chat: [
+   ["user","/comparison check RFQ-TMT-KSP-20261203"],
+   ["tool","📥 Searching Gmail for RFQ-TMT-KSP-20261203 · reading attached quotations…"],
+   ["bot","Quotes: 4 of 5 received (Vendor E no response, deadline passed).\nPlease share Requisitioner Name and Department."],
+   ["user","Amit Verma, Projects"],
+   ["bot","✅ Final comparative updated with quoted prices.\nRecommended: Vendor A, ₹17.25 lakh total, 45 days credit, 2-day delivery.\nRunner-up: Vendor D, ₹0.3 lakh cheaper but 30% advance.\n📎 Same file, updated."]
+ ], out: () => `
+   <h3>Output: comparative (final, from quotes)</h3>
+   <div class="rec">Recommended: Vendor A · ₹17,25,000 · 45 days credit</div>
+   ${sheet([57500,62800,63900,56500,null],["q","q","q","q","est"],true)}
+   <div class="sheet" style="margin-top:12px">${tracker(["Quote received","Quote received","Quote received","Quote received","No response"])}</div>`}
+];
+
+const fmt = n => n==null ? "" : n.toLocaleString("en-IN");
+function sheet(prices, basis, final){
+  const qty = 30, loc = ["Kashipur mill","Jamshedpur via UK dealer","Dehradun branch","Bhiwadi plant","Haldwani dealer"];
+  const pay = final ? ["45 days credit","30 days credit","15 days credit","30% adv, bal 30 days","—"]
+                    : ["(estimate) 30 days","(estimate) 30 days","(estimate) 30 days","(estimate) 30 days","(estimate) 30 days"];
+  let h = `<div class="sheet"><table><thead>
+   <tr><th colspan="4">Requisition Details</th>${V.map((v,i)=>`<th colspan="3">Vendor Name-${i+1}</th>`).join("")}</tr>
+   <tr>${["Line","Item","Qty","UOM"].map(x=>`<th class="sub">${x}</th>`).join("")}${V.map(()=>`<th class="sub">Vendor</th><th class="sub">Price</th><th class="sub">Amount</th>`).join("")}</tr>
+   </thead><tbody><tr><td>I1</td><td>TMT Fe 500D 10 mm</td><td class="num">${qty}</td><td>Ton</td>`;
+  V.forEach((v,i)=>{const p=prices[i], cls=basis[i]==="q"?"":"est";
+    h+=`<td>${v}</td><td class="num ${cls}">${fmt(p)}</td><td class="num ${cls}">${p?fmt(p*qty):""}</td>`;});
+  h+=`</tr><tr class="total"><td colspan="4">Total Amount</td>${V.map((v,i)=>`<td></td><td></td><td class="num">${prices[i]?fmt(prices[i]*qty):""}</td>`).join("")}</tr>`;
+  const rows=[["Vendor Location",loc],["Payment Terms",pay],["Lead Time",final?["2 days","7 days","5 days","6 days","—"]:["1–3 days","7–10 days","5–7 days","6–8 days","7 days"]]];
+  rows.forEach(([lab,vals])=>{h+=`<tr><td colspan="4"><b>${lab}</b></td>${vals.map(x=>`<td colspan="3" class="${x.includes("estimate")?"est":""}">${x}</td>`).join("")}</tr>`;});
+  return h+`</tbody></table></div>`;
+}
+function tracker(st){
+  return `<table><thead><tr><th>#</th><th>Vendor</th><th>Quote status</th><th>Data basis</th><th>Contact source</th></tr></thead><tbody>${
+   V.map((v,i)=>`<tr><td>${i+1}</td><td>${v}</td><td><span class="pill ${st[i]==="Quote received"?"g":"y"}">${st[i]}</span></td><td>${st[i]==="Quote received"?"Quote":"Web research"}</td><td>${i===4?"Directory (call to verify)":"Official website"}</td></tr>`).join("")}</tbody></table>`;
+}
+
+const chat = document.getElementById("chat"), out = document.getElementById("out");
+let cur = 0, timers = [];
+function clear(){ timers.forEach(clearTimeout); timers=[]; }
+function select(i, autoplay){
+  clear(); cur = i;
+  document.querySelectorAll(".step").forEach((b,k)=>b.classList.toggle("active",k===i));
+  chat.innerHTML = ""; out.innerHTML = STAGES[i].out(); out.classList.remove("show");
+  STAGES[i].chat.forEach(([who,text])=>{const d=document.createElement("div");d.className="msg "+who;d.textContent=text;chat.appendChild(d);});
+  if (autoplay) play(); else { chat.querySelectorAll(".msg").forEach(m=>m.classList.add("show")); out.classList.add("show"); }
+}
+function play(then){
+  clear();
+  const msgs=[...chat.querySelectorAll(".msg")]; msgs.forEach(m=>m.classList.remove("show")); out.classList.remove("show");
+  msgs.forEach((m,k)=>timers.push(setTimeout(()=>m.classList.add("show"),400+k*1100)));
+  timers.push(setTimeout(()=>{out.classList.add("show"); if(then) timers.push(setTimeout(then,1500));},400+msgs.length*1100));
+}
+document.querySelectorAll(".step").forEach(b=>b.addEventListener("click",()=>select(+b.dataset.stage,true)));
+document.getElementById("play").onclick=()=>play();
+document.getElementById("next").onclick=()=>select((cur+1)%3,true);
+document.getElementById("all").onclick=()=>{ const run=i=>{ select(i,false); play(i<2?()=>run(i+1):null); }; run(0); };
+select(0,false);
+</script>
+</body>
+</html>
