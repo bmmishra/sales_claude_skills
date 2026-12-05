@@ -16,7 +16,7 @@
 ### Step 1: Start a comparison
 Type: **`/comparison start`**
 
-- Claude sends a short form. Fill it in and send it.
+- Claude sends a short form. Fill it in and send it. **Requisitioner Name and Department are required.**
 - If you already have quotes, attach them with 📎.
 - You get:
   - the top 5 vendors
@@ -35,7 +35,7 @@ Type: **`/comparison rfq`**
 Type: **`/comparison check RFQ-TMT-LDH-20261202`** (use your reference number)
 
 - Claude checks the mailbox (or the quotes you attach) and shows who has replied.
-- **If all quotes are in**, Claude asks for the Requisitioner Name and Department and updates the comparative with the quoted prices.
+- **If all quotes are in**, Claude confirms the Requisitioner Name and Department you gave in Step 1 and updates the comparative with the quoted prices.
 - **If some are missing**, Claude offers reminder emails. Run the check again later, or type **"proceed"** to decide with the quotes you have.
 
 Note that Claude does not watch the mailbox on its own. **Run step 3 whenever you want to check.**
@@ -60,6 +60,6 @@ Note that Claude does not watch the mailbox on its own. **Run step 3 whenever yo
 | **RFQ Tracker** | Vendor contacts, RFQ sent date, quote status, quote reference, and the **Data Basis** for each vendor (Quote, or Web research / Estimate) |
 
 - Step 1 fills the sheet from web research. Figures marked "(estimate)" or "(web)" aren't confirmed by the vendor.
-- Step 3 asks for the **Requisitioner Name and Department**, then updates the **same sheet** with the quoted figures.
+- Step 1 needs the **Requisitioner Name and Department**; Claude won't start without them. Step 3 updates the **same sheet** with the quoted figures.
 - Scores and the recommendation appear **in chat**. The sheet stays exactly in the company format.
 - Need a change (add an item, fix a price)? Attach the sheet and ask. Claude rebuilds it in the same format. Don't change the layout by hand.

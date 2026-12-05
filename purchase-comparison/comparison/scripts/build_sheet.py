@@ -105,8 +105,8 @@ def validate(d):
 
     req = d.get("requisitioner") or {}
     req = {"name": _txt(req.get("name")), "department": _txt(req.get("department"))}
-    if stage == "Final" and not (req["name"] and req["department"]):
-        errs.append("Final stage needs requisitioner.name and requisitioner.department - ask the user")
+    if not (req["name"] and req["department"]):
+        errs.append("requisitioner.name and requisitioner.department are required in every stage - ask the user")
 
     items = []
     raw_items = d.get("items") or []
@@ -352,7 +352,7 @@ def read(path):
 EXAMPLE = {
     "stage": "Preliminary",
     "rfq_id": "RFQ-TMT-LDH-20261202",
-    "requisitioner": {"name": None, "department": None},
+    "requisitioner": {"name": "Ravi Kumar", "department": "Projects - Kashipur Plant"},
     "items": [{"description": "TMT Bar Fe 500D, 12 mm, IS 1786", "qty": 200, "uom": "MT"}],
     "vendors": [{
         "name": "Example Steel Ltd", "prices": [None],

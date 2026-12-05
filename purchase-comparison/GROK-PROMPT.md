@@ -46,11 +46,15 @@ The user starts each stage in **plain words**; there are no special commands. Re
 
 ## 3. Stage 1: Research
 **Inputs (form):**
-1. Item(s) and specification
-2. Quantity and unit
-3. Delivery city (North India)
-4. Required-by date
-5. Must-have conditions
+1. **Requisitioner Name** (required)
+2. **Requisitioner Department** (required)
+3. Item(s) and specification
+4. Quantity and unit
+5. Delivery city (North India)
+6. Required-by date
+7. Must-have conditions
+
+**Requisitioner Name and Department are mandatory.** If either is missing, ask only for that and don't start research, the duplicate check or any Apollo search until you have it. Write both into the RFQ Register row and into B3/B4 of Sheet 1 from Stage 1 onward.
 
 The user may also attach existing quotes.
 
@@ -106,9 +110,9 @@ Read all replies for the RFQ ID (from the inbox, or the replies or quote files t
 Maximum: **2 follow-ups** per vendor.
 
 **Final comparison:** build it when every vendor is "Quote received" or "Closed-…", or when the user says "proceed".
-1. Ask once for the **Requisitioner Name** and **Requisitioner Department**.
+1. Show the **Requisitioner Name** and **Department** recorded in Stage 1 and ask the user to confirm them or correct them. Don't ask again from scratch.
 2. Pick the **top 5 by SOP score including price**, from vendors with quotes only.
-3. Rebuild Sheet 1 with quoted figures and the requisitioner details. Keep all 7 in the tracker.
+3. Rebuild Sheet 1 with the quoted figures, keeping the requisitioner details. Keep all 7 in the tracker.
 4. In chat, give: the recommended vendor, Total Amount, payment terms, lead time, the runner-up, and negotiation tips.
 
 Also update the **Vendor Master** (section 7) with every confirmed contact and quote.
@@ -122,7 +126,7 @@ This is the company's own format (attached). Fill it cell by cell. **Don't renam
 |---|---|
 | 1 | Title "Purchase Quotation Comparative" (merged A1:S1) |
 | 3 | A3 "Requisitioner Name". The value goes in **B3**. |
-| 4 | A4 "Requisitioner Department". The value goes in **B4**. Both are blank until Stage 3. |
+| 4 | A4 "Requisitioner Department". The value goes in **B4**. Both are filled from Stage 1 (required inputs). |
 | 6 | **Fixed header row:** "Requisition Details" (A6:D6), then "Vendor Name-1" … "Vendor Name-5" (E6:G6, H6:J6, K6:M6, N6:P6, Q6:S6) |
 | 7 | **Fixed header row:** Line number, Item description, Req. Qty, UOM, then for each vendor: Vendor Name, Price, Amount |
 | 8 onward | One row per item (I1, I2, …). Each vendor block holds: the vendor's name, unit price (ex-GST, per UOM), and **Amount = Qty × Price** as an Excel formula. Rows 8–9 exist in the template; for more items, insert rows in the same style and move everything below down. |

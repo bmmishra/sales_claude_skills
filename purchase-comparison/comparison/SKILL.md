@@ -16,7 +16,7 @@ Users are **non-technical purchase staff**:
 |---|---|---|
 | `/comparison start` | 1. Research | The company comparative sheet, **filled from web research**, plus a recommendation in chat |
 | `/comparison rfq` | 2. RFQ emails | One email per vendor (Gmail drafts if Gmail is connected); the RFQ Tracker updated |
-| `/comparison check <RFQ-ID>` | 3. Quotes | Quote status; asks for the Requisitioner Name and Department; **updates the same sheet with quoted figures** |
+| `/comparison check <RFQ-ID>` | 3. Quotes | Quote status; confirms the Requisitioner Name and Department; **updates the same sheet with quoted figures** |
 | `/comparison weights` | Change SOP weights | A new recommendation in chat (the sheet doesn't change) |
 
 If the user just describes a need ("compare vendors for cement"), start at Stage 1. If they upload quotes, go to Stage 3. If they attach an existing comparative sheet and ask for a change, follow **Editing an existing sheet** below.
@@ -40,7 +40,7 @@ Rules:
 
 | Sheet cell or area | Data field |
 |---|---|
-| B3 Requisitioner Name, B4 Requisitioner Department | `requisitioner.name`, `requisitioner.department`. **Collected in Stage 3.** Blank before that. |
+| B3 Requisitioner Name, B4 Requisitioner Department | `requisitioner.name`, `requisitioner.department`. **Required in Stage 1** (the script refuses to build without them). |
 | Rows 8 onward: Line number, Item description, Req. Qty, UOM | `items[]`: `description`, `qty` (number), `uom`. Line numbers I1, I2… are automatic; rows are added in the same style for more than 2 items. |
 | Each vendor block: Vendor Name, Price, Amount | `vendors[i].name`, `vendors[i].prices[k]` (one per item, ex-GST unit price, `null` if unknown). Amount = Qty × Price, and Total Amount, are Excel formulas. |
 | Vendor Location / Freight & Insurance / Payment Terms / Lead Time | `location`, `freight_insurance`, `payment_terms`, `lead_time` (short text) |
@@ -60,16 +60,18 @@ Send exactly this, then wait:
 ```
 🛒 New Vendor Comparison. Please copy, fill and send:
 
-1. Item(s) and specification (one per line if more than one):
-2. Quantity and unit for each item (e.g. 200 MT, 50 Nos):
-3. Delivery city (North India):
-4. Required by (date):
-5. Must-have conditions (brand, certification, etc.), or "none":
+1. Requisitioner Name (required):
+2. Requisitioner Department (required):
+3. Item(s) and specification (one per line if more than one):
+4. Quantity and unit for each item (e.g. 200 MT, 50 Nos):
+5. Delivery city (North India):
+6. Required by (date):
+7. Must-have conditions (brand, certification, etc.), or "none":
 
 📎 Already have vendor quotes? Attach them now (PDF / photo / Excel). It's optional.
 ```
 
-If something essential is missing (item, quantity or city), ask only for that.
+If something essential is missing (requisitioner name, requisitioner department, item, quantity or city), ask only for that. **Don't start research without the requisitioner name and department.**
 
 Create the RFQ ID as `RFQ-<ITEM CODE, 2–6 letters>-<CITY CODE, 3 letters>-<YYYYMMDD>`, for example `RFQ-TMT-LDH-20261203`. Tell the user: *"Your reference number is RFQ-…, keep it for the next steps."*
 
@@ -101,7 +103,7 @@ Text rules for web figures (rows 12–15): add "(estimate)" or "(web)" inside th
 
 ### 1c. Build and present
 
-- Data: `stage: "Preliminary"`, requisitioner fields empty, `quote_status: "Not sent"`.
+- Data: `stage: "Preliminary"`, requisitioner name and department from the form, `quote_status: "Not sent"`.
 - Run the script.
 - In chat, show:
   1. **Recommendation** in one line: vendor and main reason.
@@ -153,8 +155,8 @@ Show a table: Vendor | Status | Received on | Missing information.
 | Some missing, deadline passed | Recommend proceeding. Mark the missing ones `No response` on the user's OK. |
 | A quote is missing price or payment terms | List what's missing and offer a clarification email. |
 
-### 3c. Requisitioner details (required)
-Ask once: *"Please share the **Requisitioner Name** and **Requisitioner Department** for this comparative."*
+### 3c. Requisitioner details (confirm)
+They were collected in Stage 1. Show them and ask: *"Requisitioner: **<name>, <department>**. Is this still correct?"* Change them only if the user corrects them. If an older sheet has them blank, ask for both.
 
 ### 3d. Update the sheet with quotes
 For each vendor that quoted, replace the web figures with the quoted figures:

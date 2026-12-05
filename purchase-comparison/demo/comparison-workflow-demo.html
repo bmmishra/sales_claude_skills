@@ -120,8 +120,8 @@ const V = ["Vendor A","Vendor B","Vendor C","Vendor D","Vendor E"];
 const STAGES = [
  { chat: [
    ["user","/comparison start"],
-   ["bot","🛒 New Vendor Comparison. Please fill and send:\n1. Item & specification\n2. Quantity & unit\n3. Delivery city (North India)\n4. Required by\n5. Must-have conditions"],
-   ["user","1. TMT bar Fe 500D, 10 mm\n2. 30 Ton\n3. Kashipur\n4. 15 Dec\n5. BIS certified"],
+   ["bot","🛒 New Vendor Comparison. Please fill and send:\n1. Requisitioner name (required)\n2. Requisitioner department (required)\n3. Item & specification\n4. Quantity & unit\n5. Delivery city (North India)\n6. Required by\n7. Must-have conditions"],
+   ["user","1. Amit Verma\n2. Projects\n3. TMT bar Fe 500D, 10 mm\n4. 30 Ton\n5. Kashipur\n6. 15 Dec\n7. BIS certified"],
    ["tool","🔎 Searching India's top TMT brands · North India plants & depots · price lists · contact pages…"],
    ["bot","Reference: RFQ-TMT-KSP-20261203\n✅ Recommended: Vendor A, mill in Kashipur, 1–3 day delivery.\n📋 Contact check: 5/5 email + phone\n💰 Price check: 4 web prices, 1 market estimate\n📎 Purchase_Comparative_RFQ-TMT-KSP-20261203.xlsx"]
  ], out: () => `
@@ -151,8 +151,8 @@ Regards, Rahul · Purchase Department</div>
  { chat: [
    ["user","/comparison check RFQ-TMT-KSP-20261203"],
    ["tool","📥 Searching Gmail for RFQ-TMT-KSP-20261203 · reading attached quotations…"],
-   ["bot","Quotes: 4 of 5 received (Vendor E no response, deadline passed).\nPlease share Requisitioner Name and Department."],
-   ["user","Amit Verma, Projects"],
+   ["bot","Quotes: 4 of 5 received (Vendor E no response, deadline passed).\nRequisitioner: Amit Verma, Projects. Still correct?"],
+   ["user","Yes"],
    ["bot","✅ Final comparative updated with quoted prices.\nRecommended: Vendor A, ₹17.25 lakh total, 45 days credit, 2-day delivery.\nRunner-up: Vendor D, ₹0.3 lakh cheaper but 30% advance.\n📎 Same file, updated."]
  ], out: () => `
    <h3>Output: comparative (final, from quotes)</h3>
