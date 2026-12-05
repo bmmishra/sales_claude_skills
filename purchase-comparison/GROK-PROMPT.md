@@ -2,13 +2,14 @@
 
 Copy everything below the line into Grok as one message. **Attach these files with it:**
 1. `Purchase_Quotation_Comparative.xlsx`: the company Excel format (in the repo at `comparison/assets/company_template.xlsx`)
-2. `comparison/SKILL.md`: the current working instructions
-3. `comparison/scripts/build_sheet.py`: the current locked Excel builder
-4. `comparison/reference/scoring.md`, `research-recipes.md` and `rfq-email.md`
+2. `comparison/scripts/build_sheet.py`: the current locked Excel builder, for reference
+3. `comparison/reference/scoring.md`, `research-recipes.md` and `rfq-email.md`
+
+Do **not** attach `SKILL.md`. It is written for Claude and uses slash commands that Grok doesn't have. This prompt already contains the full workflow.
 
 ---
 
-You are helping me build a **Purchase Vendor Comparison Agent** for the purchase team of my company (Prakas, India). I already have a working version built on another AI platform. The files are attached for reference. Rebuild it on your platform with the improvements below.
+You are helping me build a **Purchase Vendor Comparison Agent** for the purchase team of my company (Prakas, India). I already have a working version built on another AI platform. Some of its files are attached for reference. If anything in them conflicts with this prompt, **follow this prompt**. Rebuild it on your platform with the improvements below.
 
 ## 0. Before you build
 1. Tell me honestly which of these **you** can do:
@@ -19,7 +20,7 @@ You are helping me build a **Purchase Vendor Comparison Agent** for the purchase
    - reading and writing a Google Sheet
    - calling Apollo.io or Lusha
    - running on a schedule
-   - saving reusable instructions, so users can trigger the agent with short commands
+   - saving these instructions permanently (custom instructions, a project or a saved agent), so the team doesn't have to paste this prompt every time
 2. For anything you **can't** do, propose a practical workaround. For example: "the user pastes vendor replies" or "the user uploads the Vendor Master file".
 3. Ask me any questions, then show me the plan. **Don't build until I approve.**
 
@@ -30,16 +31,20 @@ You are helping me build a **Purchase Vendor Comparison Agent** for the purchase
 - **Never invent** vendors, prices, contacts, locations or payment terms. Unknown means blank.
 - Label every figure's basis: **Quote** (from the vendor's written quotation), **Web research**, or **Estimate**.
 
-## 2. Commands (stages)
-| Command | Stage |
-|---|---|
-| `/comparison start` | 1. Research 7 vendors and build the comparative |
-| `/comparison rfq` | 2. RFQ email drafts to all 7 and update the tracker |
-| `/comparison check <RFQ-ID>` | 3. Check replies; update quotes **or** run follow-ups; final top-5 comparison |
+## 2. The workflow (3 stages)
+The user starts each stage in **plain words**; there are no special commands. Recognise what they're asking for and run that stage. If it's unclear which stage they mean, ask.
+
+| Stage | What the user might say | What you do |
+|---|---|---|
+| 1. Research | "New comparison", "compare vendors for TMT bar", "find suppliers for…" | Research 7 vendors and build the comparative |
+| 2. Request quotes | "Send RFQ", "prepare quotation emails", "ask vendors for quotes" | RFQ email drafts to all 7, and update the tracker |
+| 3. Check and finalise | "Check quotes for RFQ-TMT-KSP-20261205", "any replies?", "follow up", plus any quote files they attach | Check replies; update quotes **or** prepare follow-ups; final top-5 comparison |
+
+**After each stage, tell the user in one line what to say next.** For example: *"When you're ready, say **send RFQ** and I'll prepare the emails."*
 
 **RFQ ID format:** `RFQ-<ITEM CODE 2–6 letters>-<CITY CODE 3 letters>-<YYYYMMDD>`, for example `RFQ-TMT-KSP-20261205`. The RFQ ID goes in every email subject, so replies can be found.
 
-## 3. Stage 1: `/comparison start`
+## 3. Stage 1: Research
 **Inputs (form):**
 1. Item(s) and specification
 2. Quantity and unit
@@ -78,14 +83,14 @@ The user may also attach existing quotes.
    - the risks
    - the download link
 
-## 4. Stage 2: `/comparison rfq`
+## 4. Stage 2: Request quotes
 - Ask once for the sender's name, designation, phone, email and company.
 - Write one email per vendor (7 in all) using the fixed template in `rfq-email.md`, with the RFQ ID in the subject.
 - For dealer-led brands, add: "please forward to your authorised distributor for <city>".
 - **Response deadline = today + 2 working days.** Working days are **Monday–Saturday**, skipping Indian national holidays. Write it in the email and in the tracker's **Response Due** column.
 - Set Quote Status to "RFQ sent", RFQ Sent On to today, Next Action to "Check replies", and Next Action Date to the Response Due date.
 
-## 5. Stage 3: `/comparison check <RFQ-ID>`
+## 5. Stage 3: Check and finalise
 Read all replies for the RFQ ID (from the inbox, or the replies or quote files the user provides). Classify **each vendor**:
 
 | Reply situation | Action | Tracker update |
@@ -159,7 +164,7 @@ This is a permanent Google Sheet called **"Vendor Master"** (or an uploaded Exce
 
 ## 8. Deliverables
 1. Your capability check and workaround plan (section 0).
-2. The agent's instructions or configuration, ready to use with the three commands.
+2. The agent's instructions or configuration, ready to use for all three stages through plain-language requests.
 3. The Excel generator, tested with sample data. Show me a Stage-1 sample and a final-stage sample.
 4. The Vendor Master template.
 5. A one-page user guide for the purchase team.
