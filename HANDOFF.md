@@ -40,3 +40,12 @@
 ## Environment notes
 - Git branch: `claude/ecstatic-turing-f49wd5`.
 - Cloud environment `sales_claude_skills` allows only `enmovil.ai` and `www.enmovil.ai`. Vendor sites need adding if the comparison skill is tested here.
+
+## PAUSED (6 Dec 2026): Grok Bot version of the comparison agent
+- Prompt: `purchase-comparison/GROK-PROMPT.md`. Includes the requisitioner as a required Stage 1 input, and automatic follow-ups with 7 safety checks (the first RFQ and clarifications stay drafts).
+- Grok has built Phase 1: Stages 1–3, RFQ Register (Google Sheet, with a Vendor Lines tab as the single source of truth), Vendor Master, reply matching, a 9 AM check and a 10:30 automatic follow-up run, and a Control tab. Saved as a Grok skill; backup in the `purchase_grok_bot` repo.
+- Test kit: `purchase-comparison/test-data/` (3 TEST quote PDFs + TEST-REPLY-SCRIPT.md with expected results).
+- Tested OK: Stage 1, Stage 2, threaded replies, clarification draft, promise, decline, unsent-draft reminder.
+- Still to test: reply without an RFQ ID, final sheet, Follow-up 2 → call → Closed, the real 9 AM and 10:30 runs.
+- Still to set up: source@prakash.com alias (IT, Monday) as the default Send-as on automation@; Buyers tab; company holiday list; seed the Vendor Master; one round of price and contact research quality work.
+- Go-live plan: pilot with one buyer, auto follow-ups OFF in week 1, then ON.
